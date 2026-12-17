@@ -1,0 +1,151 @@
+{
+  "_comment": "Internal EVS Sizer tuning constants, maintained by the EVS Sizer team and NOT intended to be modified by customers. Fixed values set by the EVS sizing methodology. These are not exposed on the command line. Each entry records the value, what it represents, where the engine applies it, and how it changes the result. To adjust a value, edit the value field only; the explanation stays with it.",
+  "hyperThreadingWeightPct": {
+    "value": 25,
+    "description": "Allowance added on top of a host's physical core count to account for simultaneous multithreading. Effective cores per host equal physical cores multiplied by one plus this percentage.",
+    "usedIn": "CPU capacity. Sets the total CPU a host contributes before the reserved host is removed.",
+    "effect": "A higher value raises CPU capacity per host, which lowers the host count when CPU is the limiting resource."
+  },
+  "cpuHeadroomPct": {
+    "value": 15,
+    "description": "Share of each host's CPU capacity held back as free headroom and not offered to workloads.",
+    "usedIn": "CPU reserved. Deducted from usable CPU alongside the reserved host.",
+    "effect": "A higher value lowers usable CPU per cluster, which raises the host count when CPU is the limiting resource."
+  },
+  "systemMemoryOverheadPct": {
+    "value": 5,
+    "description": "Share of each host's memory consumed by the hypervisor and platform services before workload memory is counted.",
+    "usedIn": "Memory reserved. Deducted from each host's memory in the memory ledger.",
+    "effect": "A higher value lowers usable memory per cluster, which raises the host count when memory is the limiting resource."
+  },
+  "globalMetadataPct": {
+    "value": 10,
+    "description": "Share of raw vSAN capacity held as vSAN ESA global metadata, independent of cluster size. Source: VMware, Capacity Overheads for the ESA in vSAN 8.",
+    "usedIn": "Storage reserved. Deducted from raw vSAN capacity before usable capacity is counted.",
+    "effect": "A higher value lowers usable storage per cluster, which raises the host count when storage is the limiting resource."
+  },
+  "logStructuredFilesystemOverheadPct": {
+    "value": 13,
+    "description": "Log-structured filesystem overhead the vSAN ESA adds to stored data, applied after compression together with the protection multiplier. Source: VMware, Capacity Overheads for the ESA in vSAN 8.",
+    "usedIn": "Storage consumed. Multiplies the capacity a workload's stored data occupies.",
+    "effect": "A higher value raises the capacity a workload consumes, which raises the host count when storage is the limiting resource."
+  },
+  "operationsReservePerHostGB": {
+    "value": 765,
+    "description": "vSAN operations reserve charged per host, in GB. Source: Broadcom KB 326889.",
+    "usedIn": "Storage reserved. The per-host part of the operations reserve, added to the per-drive terms.",
+    "effect": "A higher value lowers usable storage per cluster, which raises the host count when storage is the limiting resource."
+  },
+  "operationsReserveDrivePct": {
+    "value": 5,
+    "description": "vSAN operations reserve charged per capacity drive, as a percent of drive size, capped by operationsReserveDriveCapGB. Source: Broadcom KB 326889.",
+    "usedIn": "Storage reserved. A per-drive part of the operations reserve.",
+    "effect": "A higher value lowers usable storage per cluster."
+  },
+  "operationsReserveDriveMetadataPct": {
+    "value": 0.25,
+    "description": "Second vSAN operations reserve term charged per capacity drive, as a percent of drive size, capped by operationsReserveDriveCapGB. Source: Broadcom KB 326889.",
+    "usedIn": "Storage reserved. A per-drive part of the operations reserve.",
+    "effect": "A higher value lowers usable storage per cluster."
+  },
+  "operationsReserveDriveCapGB": {
+    "value": 100,
+    "description": "Cap in GB applied to each per-drive operations reserve term. Source: Broadcom KB 326889.",
+    "usedIn": "Storage reserved. Caps each per-drive operations reserve term on large drives.",
+    "effect": "A higher cap raises the per-drive reserve on large drives, lowering usable storage per cluster."
+  },
+  "hostRebuildReserveHosts": {
+    "value": 1,
+    "description": "vSAN host rebuild reserve, in hosts of raw capacity per cluster, kept free so vSAN can rebuild the data of a failed host. All hosts contribute capacity to the shared pool; this reserves free space within the pool, it does not remove a host. Source: Broadcom KB 326889.",
+    "usedIn": "Storage reserved. Reserves this many hosts' worth of raw capacity per cluster, combined with the operations reserve and capped by reserveCapPct.",
+    "effect": "A higher value lowers usable storage per cluster, which raises the host count when storage is the limiting resource."
+  },
+  "reserveCapPct": {
+    "value": 30,
+    "description": "Cap on the operations reserve plus the host rebuild reserve together, as a percent of raw capacity. Source: Broadcom KB 326889.",
+    "usedIn": "Storage reserved. Holds the combined operations and host rebuild reserve to at most this share of raw capacity, which binds on small clusters.",
+    "effect": "A higher cap allows a larger combined reserve on small clusters, raising the host count when storage is the limiting resource."
+  },
+  "compressionRatio": {
+    "value": 1.25,
+    "description": "Data reduction vSAN ESA achieves through compression, expressed as stored data to physical data.",
+    "usedIn": "Storage usable. Multiplies usable vSAN capacity in the storage ledger.",
+    "effect": "A higher value raises effective storage per cluster, which lowers the host count when storage is the limiting resource."
+  },
+  "cpuUtilizationPct": {
+    "value": 30,
+    "description": "Utilization applied to workload vCPU. It applies whether the CPU overcommit ratio is measured from the inventory or supplied as a planning ratio.",
+    "usedIn": "CPU demand. Scales workload vCPU before it is converted to physical cores.",
+    "effect": "A lower value reduces CPU demand, which lowers the host count when CPU is the limiting resource."
+  },
+  "memoryUtilizationPct": {
+    "value": 80,
+    "description": "Share of each workload's configured memory treated as demand.",
+    "usedIn": "Memory demand. Scales configured memory before the memory ledger.",
+    "effect": "A lower value reduces memory demand, which lowers the host count when memory is the limiting resource."
+  },
+  "externalStorageEfficiencyPct": {
+    "value": 50,
+    "description": "Capacity saving applied to all data placed on external storage, workload and management alike, expressed as the share of stored data that the external system does not need to provision.",
+    "usedIn": "External capacity reporting for the supplemental and diskless storage layouts, and for the vSAN overflow spilled to external storage in the local layout.",
+    "effect": "A higher value lowers the reported external capacity. It does not change the host count, because external storage is not sized into hosts."
+  },
+  "defaultCpuOvercommitWhenUnmeasured": {
+    "value": "4:1",
+    "description": "Planning vCPU-to-physical-core ratio used when CPU overcommit is requested as measured but the inventory has no vHost host core counts to measure from. The sizer falls back to this ratio and records the assumption instead of failing.",
+    "usedIn": "CPU demand. Replaces the measured ratio when host core data is absent.",
+    "effect": "Sets the assumed density when it cannot be measured; a higher value packs more vCPU onto each core, lowering the host count when CPU is the limiting resource."
+  },
+  "reservedHostsPerCluster": {
+    "value": 1,
+    "description": "Hosts vSphere HA admission control holds in reserve per cluster so workloads can restart after a host failure. This is the N plus one host.",
+    "usedIn": "CPU and memory. The reserved host's CPU and memory are excluded from the usable cores and memory. Storage is not reduced, because every host, including the reserved host, contributes disk to the shared vSAN pool.",
+    "effect": "A higher value raises the host count, because reserved CPU and memory are removed from what workloads can use."
+  },
+  "maxClusterSizeHosts": {
+    "value": 96,
+    "description": "VMware's documented per-cluster configuration maximum. Every cluster is held to maxHostsPerEnvironment (32 hosts), which is smaller, so this value never bounds a cluster.",
+    "usedIn": "One of the ceilings on the hosts per cluster and per environment; the effective ceiling is always maxHostsPerEnvironment (32).",
+    "effect": "None in practice: the 32-host per-environment cap is the binding limit on cluster size."
+  },
+  "maxHostsPerEnvironment": {
+    "value": 32,
+    "description": "Maximum hosts in one Amazon EVS environment, including its management cluster and the hosts that run the management appliances. This is the EVS product cap, distinct from the VMware per-cluster maximum. One environment holds several clusters; a cluster cannot span environments.",
+    "usedIn": "Every layout. Clusters are packed whole into environments of at most this many hosts. In the source layout a source cluster that needs more on a host type cannot be sized on that type; in the pooled layout it is also the upper bound for --max-cluster-size.",
+    "effect": "Each environment carries one set of management appliances, so packing clusters into fewer environments charges management fewer times."
+  },
+  "maxVmsPerHost": {
+    "value": 200,
+    "description": "Maximum virtual machines placed on a single host.",
+    "usedIn": "Host-count floor. Sets a minimum host count from the virtual machine count when density is high.",
+    "effect": "Can raise the host count for clusters with many small virtual machines, even when CPU, memory, and storage would fit on fewer hosts."
+  },
+  "minHostsPerCluster": {
+    "value": {
+      "haWithVsan": 4,
+      "simpleWithVsan": 3,
+      "simpleNoVsan": 2
+    },
+    "description": "Smallest cluster allowed. haWithVsan applies to each environment's management cluster under high availability management, on vSAN or external storage; simpleWithVsan applies to every other cluster with vSAN; simpleNoVsan applies to every other cluster without vSAN (external storage).",
+    "usedIn": "Host-count floor. Sets the minimum hosts a cluster can have.",
+    "effect": "Raises the host count for small workloads that would otherwise fit on fewer hosts than the minimum."
+  },
+  "autoVsanPolicyThresholdHosts": {
+    "value": 7,
+    "description": "Cluster size at which the automatic vSAN storage policy switches from fault tolerance one with RAID 5 to fault tolerance two with RAID 6. Clusters below this size use adaptive RAID 5; clusters at or above it use RAID 6.",
+    "usedIn": "Storage multiplier under the automatic policy. Selects the protection scheme and its capacity multiplier.",
+    "effect": "Determines the protection overhead on storage. Adaptive RAID 5 adds half again on clusters of five hosts or fewer and a quarter above that; RAID 6 adds half again."
+  },
+  "vsanArchitecture": {
+    "value": "ESA",
+    "description": "The vSAN architecture the sizing assumes.",
+    "usedIn": "Storage model. Fixes the storage design to vSAN Express Storage Architecture.",
+    "effect": "Sets the overhead and compression behavior used throughout the storage ledger."
+  },
+  "raidPolicy": {
+    "value": "auto: FTT1 RAID-5 (adaptive) below 7 hosts, FTT2 RAID-6 at 7 or more",
+    "description": "The rule the automatic vSAN storage policy follows. It applies only when the vSAN storage policy is auto; an explicit policy chosen on the command line overrides it, and each option reports the fault tolerance actually used.",
+    "usedIn": "Reported in the output to document the automatic policy. The per-option faultTolerance shows the scheme applied.",
+    "effect": "Documents the automatic rule set by autoVsanPolicyThresholdHosts; it does not override an explicit policy."
+  }
+}

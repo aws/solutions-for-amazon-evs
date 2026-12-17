@@ -1,0 +1,222 @@
+{
+  "_comment": "Internal EVS Sizer platform reference data, maintained by the EVS Sizer team and NOT intended to be modified by customers. Catalog of fixed reference data: the Regions and instance types the sizer offers, the vSAN storage policies, the management appliance footprints, and the memory tiering parameters. These describe the EVS platform, not the calculation tuning. Each group records what it is, where the engine uses it, and how it changes the result. To add a Region or instance type, or to update a footprint, edit the data in place.",
+
+  "regions": {
+    "description": "AWS Regions the sizer can target. A Region is recorded in the output and offered as a choice on the command line.",
+    "usedIn": "The job section of the output and the choices for --region.",
+    "effect": "Metadata. It does not change the host count.",
+    "values": [
+      "ap-east-2", "ap-northeast-1", "ap-northeast-2", "ap-northeast-3",
+      "ap-south-1", "ap-south-2", "ap-southeast-1", "ap-southeast-2", "ap-southeast-5",
+      "ca-central-1", "ca-west-1",
+      "eu-central-1", "eu-central-2", "eu-north-1", "eu-south-1", "eu-south-2",
+      "eu-west-1", "eu-west-2", "eu-west-3",
+      "il-central-1", "mx-central-1", "sa-east-1",
+      "us-east-1", "us-east-2", "us-west-1", "us-west-2"
+    ]
+  },
+
+  "regionInstanceTypes": {
+    "description": "The instance types each Region offers. A Region named in overrides presents only the types in its list; every other Region presents defaultTypes. Edit a Region's override to the set of types offered there to restrict what the sizer presents for that Region. Sourced from EC2 instance-type offerings for the generally available Regions and the Amazon EVS Region availability map for the opt-in Regions; the overrides are the Regions that do not offer the full set.",
+    "usedIn": "Filters the instance-type options to those offered in the job's Region. A type not offered is left out of that Region's options, host catalog, and environment totals.",
+    "effect": "Restricting a Region drops the excluded types from its options, which can change the fewest-hosts choice.",
+    "defaultTypes": ["i4i.metal", "i7i.metal-24xl", "i7i.metal-48xl", "i7ie.metal-24xl", "r7i.metal-24xl", "r7i.metal-48xl"],
+    "overrides": {
+      "ap-east-2":      ["i4i.metal", "r7i.metal-24xl", "r7i.metal-48xl"],
+      "ap-northeast-3": ["i4i.metal", "i7i.metal-24xl", "i7i.metal-48xl", "r7i.metal-24xl", "r7i.metal-48xl"],
+      "ca-west-1":      ["i4i.metal", "i7i.metal-24xl", "i7i.metal-48xl", "i7ie.metal-24xl"],
+      "eu-central-2":   ["i4i.metal", "i7i.metal-24xl", "i7i.metal-48xl", "i7ie.metal-24xl"],
+      "il-central-1":   ["i4i.metal", "i7i.metal-24xl", "i7i.metal-48xl"],
+      "mx-central-1":   ["i4i.metal", "i7ie.metal-24xl", "r7i.metal-24xl", "r7i.metal-48xl"]
+    }
+  },
+
+  "vcfVersions": {
+    "description": "VMware Cloud Foundation versions the sizer can target.",
+    "usedIn": "The job section of the output, the choices for --vcf-version, and the management appliance set for that version.",
+    "effect": "Selects the management appliance set for the version (see managementAppliances), which can change the host count when management is deployed.",
+    "values": ["9.0.2", "9.1.0", "9.1.1"]
+  },
+
+  "instanceTypes": {
+    "description": "The EVS bare-metal instance types the sizer offers. physicalCores drives the CPU ledger; logicalProcessors is the simultaneous multithreading count; a virtual machine with more vCPU than this cannot be placed on the type. dramGiB is the memory per host. rawVsanTiB is the raw vSAN capacity per host before overhead; a value of zero marks a diskless host whose storage is served entirely by external storage. memoryTieringCapable marks whether the type has the local NVMe that vSAN memory tiering uses as a second tier; the diskless r7i types cannot tier and keep their raw DRAM when tiering is on. vsanDrives and vsanDriveSizeGB are the count and size in GB of the capacity drives per host, used to compute the vSAN operations reserve; diskless hosts have zero drives.",
+    "usedIn": "Every option in the output is one of these instance types. The per-host figures set the capacity each host contributes on every axis.",
+    "effect": "Larger hosts carry more capacity and reach a target with fewer hosts. Diskless hosts place all storage on external storage.",
+    "values": [
+      { "id": "i4i.metal",       "physicalCores": 64, "logicalProcessors": 128, "dramGiB": 1024, "rawVsanTiB": 27.28, "vsanDrives": 8,  "vsanDriveSizeGB": 3750, "diskless": false, "memoryTieringCapable": true,  "edoDeployable": true  },
+      { "id": "i7i.metal-24xl",  "physicalCores": 48, "logicalProcessors": 96,  "dramGiB": 768,  "rawVsanTiB": 20.46, "vsanDrives": 6,  "vsanDriveSizeGB": 3750, "diskless": false, "memoryTieringCapable": true,  "edoDeployable": true  },
+      { "id": "i7i.metal-48xl",  "physicalCores": 96, "logicalProcessors": 192, "dramGiB": 1536, "rawVsanTiB": 40.92, "vsanDrives": 12, "vsanDriveSizeGB": 3750, "diskless": false, "memoryTieringCapable": true,  "edoDeployable": true  },
+      { "id": "i7ie.metal-24xl", "physicalCores": 48, "logicalProcessors": 96,  "dramGiB": 768,  "rawVsanTiB": 54.57, "vsanDrives": 8,  "vsanDriveSizeGB": 7500, "diskless": false, "memoryTieringCapable": true,  "edoDeployable": true  },
+      { "id": "r7i.metal-24xl",  "physicalCores": 48, "logicalProcessors": 96,  "dramGiB": 768,  "rawVsanTiB": 0,     "vsanDrives": 0,  "vsanDriveSizeGB": 0,    "diskless": true,  "memoryTieringCapable": false, "edoDeployable": true  },
+      { "id": "r7i.metal-48xl",  "physicalCores": 96, "logicalProcessors": 192, "dramGiB": 1536, "rawVsanTiB": 0,     "vsanDrives": 0,  "vsanDriveSizeGB": 0,    "diskless": true,  "memoryTieringCapable": false, "edoDeployable": true  }
+    ]
+  },
+
+  "vsanStoragePolicies": {
+    "description": "vSAN protection schemes. Each scheme has a fault tolerance label, a capacity multiplier (the physical capacity consumed per unit of stored data), and minHosts, the smallest cluster the scheme can run on. auto selects a scheme from the cluster size using the automatic policy threshold in the constants file. An explicitly chosen scheme raises the cluster host count to its minHosts. RAID:5 is adaptive on the vSAN ESA: it uses a 2+1 stripe (smallClusterMultiplier) on clusters of smallClusterMaxHosts hosts or fewer and a 4+1 stripe (multiplier) above that.",
+    "usedIn": "The storage ledger. The multiplier divides usable vSAN capacity; the label is reported as the fault tolerance of each option; minHosts is a per-policy floor on the cluster host count for an explicitly chosen scheme.",
+    "effect": "A scheme with a higher multiplier consumes more capacity per unit of stored data, which raises the host count when storage is the limiting resource. A scheme whose minHosts exceeds the demand raises the host count to that minimum.",
+    "values": {
+      "ftt1-raid1": { "faultTolerance": "FTT:1 RAID:1", "multiplier": 2.0, "minHosts": 3 },
+      "ftt1-raid5": { "faultTolerance": "FTT:1 RAID:5", "multiplier": 1.25, "smallClusterMultiplier": 1.5, "smallClusterMaxHosts": 5, "minHosts": 3 },
+      "ftt2-raid1": { "faultTolerance": "FTT:2 RAID:1", "multiplier": 3.0, "minHosts": 5 },
+      "ftt2-raid6": { "faultTolerance": "FTT:2 RAID:6", "multiplier": 1.5, "minHosts": 6 }
+    },
+    "autoBelowThreshold": "ftt1-raid5",
+    "autoAtOrAboveThreshold": "ftt2-raid6"
+  },
+
+  "managementAppliances": {
+    "description": "The mandatory VCF management appliances, each sized as an INDIVIDUAL virtual machine and placed on the management cluster of each EVS environment, where the bin packer places them together with that cluster's workload VMs. Keyed by VCF version, then deployment model and size. Each entry is one appliance type with its per-node vCPU, memory (GiB), storage (GiB), and the node count for that model. The prescribed mandatory set is exactly SDDC Manager, vCenter Server, NSX Manager, NSX Edges, VCF Operations, License Server, and the VCF Management Services nodes (VCFMS control + worker) for 9.1.0 and 9.1.1; all other appliances are excluded (Cloud Proxy/collector, VCF Operations for Logs and Networks, Automation, Avi Load Balancer, Supervisor, Security Services Platform, NSX Global Manager, Identity Broker, License Hub, Live Recovery, HCX). simple is deployed at the small size only. Specs come from the Broadcom VCF Planning and Preparation Workbooks (Static Reference Tables) for each version. The License Server is sized at 2 vCPU, 4 GiB, and 12 GiB in 9.1.0 and 9.1.1; 9.0.2 has no License Server. Each VCF Management Services worker node's disk is the workbook total for its size divided by the node count, which includes the first-instance base disk. 9.1.0 shares the 9.1.1 core appliances but defines its own VCF Management Services worker node, whose node count, vCPU, memory, and disk differ from the 9.1.1 worker depending on the size. 9.0.2 uses Fleet Manager and vCLS in place of the License Server and the VCF Management Services nodes, and its vCenter disk uses the VCF 9.0 workbook value for each size.",
+    "usedIn": "The engine builds one VM item per appliance node for the environment's model and size and appends them to the environment's management cluster before bin packing, each charged at full reservation (no overcommit, no utilization factor), matching how the workbook sizes them. none adds nothing. A VCF version with no block falls back to the highest populated version.",
+    "effect": "More or larger appliances add VMs to each environment's management cluster, which can raise its host count, most on small environments. In the pooled layout, where the management cluster stays within --max-cluster-size, they move workload virtual machines into other clusters, which can add clusters and environments.",
+    "byVersion": {
+      "9.1.1": {
+        "none":   { "small": [], "medium": [], "large": [] },
+        "simple": {
+          "small": [
+            { "name": "SDDC Manager",                          "nodes": 1, "vcpu": 4,  "memoryGiB": 16, "storageGiB": 914 },
+            { "name": "vCenter Server",                        "nodes": 1, "vcpu": 4,  "memoryGiB": 21, "storageGiB": 2084 },
+            { "name": "NSX Manager",                           "nodes": 1, "vcpu": 6,  "memoryGiB": 24, "storageGiB": 300 },
+            { "name": "NSX Edge",                              "nodes": 2, "vcpu": 2,  "memoryGiB": 4,  "storageGiB": 200 },
+            { "name": "VCF Operations",                        "nodes": 1, "vcpu": 4,  "memoryGiB": 16, "storageGiB": 274 },
+            { "name": "License Server",                        "nodes": 1, "vcpu": 2,  "memoryGiB": 4,  "storageGiB": 12 },
+            { "name": "VCF Management Services control node",  "nodes": 1, "vcpu": 4,  "memoryGiB": 10, "storageGiB": 100 },
+            { "name": "VCF Management Services worker node",   "nodes": 2, "vcpu": 12, "memoryGiB": 24, "storageGiB": 1450 }
+          ]
+        },
+        "ha": {
+          "small": [
+            { "name": "SDDC Manager",                          "nodes": 1, "vcpu": 4,  "memoryGiB": 16, "storageGiB": 914 },
+            { "name": "vCenter Server",                        "nodes": 1, "vcpu": 4,  "memoryGiB": 21, "storageGiB": 2084 },
+            { "name": "NSX Manager",                           "nodes": 3, "vcpu": 6,  "memoryGiB": 24, "storageGiB": 300 },
+            { "name": "NSX Edge",                              "nodes": 2, "vcpu": 2,  "memoryGiB": 4,  "storageGiB": 200 },
+            { "name": "VCF Operations",                        "nodes": 2, "vcpu": 4,  "memoryGiB": 16, "storageGiB": 274 },
+            { "name": "License Server",                        "nodes": 1, "vcpu": 2,  "memoryGiB": 4,  "storageGiB": 12 },
+            { "name": "VCF Management Services control node",  "nodes": 3, "vcpu": 4,  "memoryGiB": 10, "storageGiB": 100 },
+            { "name": "VCF Management Services worker node",   "nodes": 3, "vcpu": 10, "memoryGiB": 16, "storageGiB": 933.33 }
+          ],
+          "medium": [
+            { "name": "SDDC Manager",                          "nodes": 1, "vcpu": 4,  "memoryGiB": 16, "storageGiB": 914 },
+            { "name": "vCenter Server",                        "nodes": 1, "vcpu": 8,  "memoryGiB": 30, "storageGiB": 2233 },
+            { "name": "NSX Manager",                           "nodes": 3, "vcpu": 6,  "memoryGiB": 24, "storageGiB": 300 },
+            { "name": "NSX Edge",                              "nodes": 2, "vcpu": 4,  "memoryGiB": 8,  "storageGiB": 200 },
+            { "name": "VCF Operations",                        "nodes": 3, "vcpu": 8,  "memoryGiB": 32, "storageGiB": 274 },
+            { "name": "License Server",                        "nodes": 1, "vcpu": 2,  "memoryGiB": 4,  "storageGiB": 12 },
+            { "name": "VCF Management Services control node",  "nodes": 3, "vcpu": 4,  "memoryGiB": 10, "storageGiB": 100 },
+            { "name": "VCF Management Services worker node",   "nodes": 3, "vcpu": 12, "memoryGiB": 24, "storageGiB": 1100 }
+          ],
+          "large": [
+            { "name": "SDDC Manager",                          "nodes": 1, "vcpu": 4,  "memoryGiB": 16, "storageGiB": 914 },
+            { "name": "vCenter Server",                        "nodes": 1, "vcpu": 16, "memoryGiB": 39, "storageGiB": 4543 },
+            { "name": "NSX Manager",                           "nodes": 3, "vcpu": 12, "memoryGiB": 48, "storageGiB": 300 },
+            { "name": "NSX Edge",                              "nodes": 2, "vcpu": 8,  "memoryGiB": 32, "storageGiB": 200 },
+            { "name": "VCF Operations",                        "nodes": 3, "vcpu": 16, "memoryGiB": 48, "storageGiB": 274 },
+            { "name": "License Server",                        "nodes": 1, "vcpu": 2,  "memoryGiB": 4,  "storageGiB": 12 },
+            { "name": "VCF Management Services control node",  "nodes": 3, "vcpu": 8,  "memoryGiB": 14, "storageGiB": 100 },
+            { "name": "VCF Management Services worker node",   "nodes": 4, "vcpu": 16, "memoryGiB": 32, "storageGiB": 1000.5 }
+          ]
+        }
+      },
+      "9.1.0": {
+        "none":   { "small": [], "medium": [], "large": [] },
+        "simple": {
+          "small": [
+            { "name": "SDDC Manager",                          "nodes": 1, "vcpu": 4,  "memoryGiB": 16, "storageGiB": 914 },
+            { "name": "vCenter Server",                        "nodes": 1, "vcpu": 4,  "memoryGiB": 21, "storageGiB": 2084 },
+            { "name": "NSX Manager",                           "nodes": 1, "vcpu": 6,  "memoryGiB": 24, "storageGiB": 300 },
+            { "name": "NSX Edge",                              "nodes": 2, "vcpu": 2,  "memoryGiB": 4,  "storageGiB": 200 },
+            { "name": "VCF Operations",                        "nodes": 1, "vcpu": 4,  "memoryGiB": 16, "storageGiB": 274 },
+            { "name": "License Server",                        "nodes": 1, "vcpu": 2,  "memoryGiB": 4,  "storageGiB": 12 },
+            { "name": "VCF Management Services control node",  "nodes": 1, "vcpu": 4,  "memoryGiB": 10, "storageGiB": 100 },
+            { "name": "VCF Management Services worker node",   "nodes": 3, "vcpu": 12, "memoryGiB": 24, "storageGiB": 966.67 }
+          ]
+        },
+        "ha": {
+          "small": [
+            { "name": "SDDC Manager",                          "nodes": 1, "vcpu": 4,  "memoryGiB": 16, "storageGiB": 914 },
+            { "name": "vCenter Server",                        "nodes": 1, "vcpu": 4,  "memoryGiB": 21, "storageGiB": 2084 },
+            { "name": "NSX Manager",                           "nodes": 3, "vcpu": 6,  "memoryGiB": 24, "storageGiB": 300 },
+            { "name": "NSX Edge",                              "nodes": 2, "vcpu": 2,  "memoryGiB": 4,  "storageGiB": 200 },
+            { "name": "VCF Operations",                        "nodes": 3, "vcpu": 8,  "memoryGiB": 32, "storageGiB": 274 },
+            { "name": "License Server",                        "nodes": 1, "vcpu": 2,  "memoryGiB": 4,  "storageGiB": 12 },
+            { "name": "VCF Management Services control node",  "nodes": 3, "vcpu": 4,  "memoryGiB": 10, "storageGiB": 100 },
+            { "name": "VCF Management Services worker node",   "nodes": 3, "vcpu": 12, "memoryGiB": 24, "storageGiB": 966.67 }
+          ],
+          "medium": [
+            { "name": "SDDC Manager",                          "nodes": 1, "vcpu": 4,  "memoryGiB": 16, "storageGiB": 914 },
+            { "name": "vCenter Server",                        "nodes": 1, "vcpu": 8,  "memoryGiB": 30, "storageGiB": 2233 },
+            { "name": "NSX Manager",                           "nodes": 3, "vcpu": 6,  "memoryGiB": 24, "storageGiB": 300 },
+            { "name": "NSX Edge",                              "nodes": 2, "vcpu": 4,  "memoryGiB": 8,  "storageGiB": 200 },
+            { "name": "VCF Operations",                        "nodes": 3, "vcpu": 8,  "memoryGiB": 32, "storageGiB": 274 },
+            { "name": "License Server",                        "nodes": 1, "vcpu": 2,  "memoryGiB": 4,  "storageGiB": 12 },
+            { "name": "VCF Management Services control node",  "nodes": 3, "vcpu": 4,  "memoryGiB": 10, "storageGiB": 100 },
+            { "name": "VCF Management Services worker node",   "nodes": 3, "vcpu": 24, "memoryGiB": 48, "storageGiB": 1100 }
+          ],
+          "large": [
+            { "name": "SDDC Manager",                          "nodes": 1, "vcpu": 4,  "memoryGiB": 16, "storageGiB": 914 },
+            { "name": "vCenter Server",                        "nodes": 1, "vcpu": 16, "memoryGiB": 39, "storageGiB": 4543 },
+            { "name": "NSX Manager",                           "nodes": 3, "vcpu": 12, "memoryGiB": 48, "storageGiB": 300 },
+            { "name": "NSX Edge",                              "nodes": 2, "vcpu": 8,  "memoryGiB": 32, "storageGiB": 200 },
+            { "name": "VCF Operations",                        "nodes": 3, "vcpu": 16, "memoryGiB": 48, "storageGiB": 274 },
+            { "name": "License Server",                        "nodes": 1, "vcpu": 2,  "memoryGiB": 4,  "storageGiB": 12 },
+            { "name": "VCF Management Services control node",  "nodes": 3, "vcpu": 8,  "memoryGiB": 14, "storageGiB": 100 },
+            { "name": "VCF Management Services worker node",   "nodes": 4, "vcpu": 24, "memoryGiB": 48, "storageGiB": 1025.5 }
+          ]
+        }
+      },
+      "9.0.2": {
+        "none":   { "small": [], "medium": [], "large": [] },
+        "simple": {
+          "small": [
+            { "name": "SDDC Manager",     "nodes": 1, "vcpu": 4, "memoryGiB": 16,    "storageGiB": 914 },
+            { "name": "vCenter Server",   "nodes": 1, "vcpu": 4, "memoryGiB": 21,    "storageGiB": 2044 },
+            { "name": "NSX Manager",      "nodes": 1, "vcpu": 6, "memoryGiB": 24,    "storageGiB": 300 },
+            { "name": "NSX Edge",         "nodes": 2, "vcpu": 2, "memoryGiB": 4,     "storageGiB": 200 },
+            { "name": "VCF Operations",   "nodes": 1, "vcpu": 4, "memoryGiB": 16,    "storageGiB": 274 },
+            { "name": "Fleet Manager",    "nodes": 1, "vcpu": 4, "memoryGiB": 12,    "storageGiB": 194 },
+            { "name": "vCLS",             "nodes": 2, "vcpu": 1, "memoryGiB": 0.125, "storageGiB": 2 }
+          ]
+        },
+        "ha": {
+          "small": [
+            { "name": "SDDC Manager",     "nodes": 1, "vcpu": 4,  "memoryGiB": 16,    "storageGiB": 914 },
+            { "name": "vCenter Server",   "nodes": 1, "vcpu": 4,  "memoryGiB": 21,    "storageGiB": 2044 },
+            { "name": "NSX Manager",      "nodes": 3, "vcpu": 6,  "memoryGiB": 24,    "storageGiB": 300 },
+            { "name": "NSX Edge",         "nodes": 2, "vcpu": 2,  "memoryGiB": 4,     "storageGiB": 200 },
+            { "name": "VCF Operations",   "nodes": 3, "vcpu": 4,  "memoryGiB": 16,    "storageGiB": 274 },
+            { "name": "Fleet Manager",    "nodes": 1, "vcpu": 4,  "memoryGiB": 12,    "storageGiB": 194 },
+            { "name": "vCLS",             "nodes": 2, "vcpu": 1,  "memoryGiB": 0.125, "storageGiB": 2 }
+          ],
+          "medium": [
+            { "name": "SDDC Manager",     "nodes": 1, "vcpu": 4,  "memoryGiB": 16,    "storageGiB": 914 },
+            { "name": "vCenter Server",   "nodes": 1, "vcpu": 8,  "memoryGiB": 30,    "storageGiB": 2208 },
+            { "name": "NSX Manager",      "nodes": 3, "vcpu": 6,  "memoryGiB": 24,    "storageGiB": 300 },
+            { "name": "NSX Edge",         "nodes": 2, "vcpu": 4,  "memoryGiB": 8,     "storageGiB": 200 },
+            { "name": "VCF Operations",   "nodes": 3, "vcpu": 8,  "memoryGiB": 32,    "storageGiB": 274 },
+            { "name": "Fleet Manager",    "nodes": 1, "vcpu": 4,  "memoryGiB": 12,    "storageGiB": 194 },
+            { "name": "vCLS",             "nodes": 2, "vcpu": 1,  "memoryGiB": 0.125, "storageGiB": 2 }
+          ],
+          "large": [
+            { "name": "SDDC Manager",     "nodes": 1, "vcpu": 4,  "memoryGiB": 16,    "storageGiB": 914 },
+            { "name": "vCenter Server",   "nodes": 1, "vcpu": 16, "memoryGiB": 39,    "storageGiB": 4518 },
+            { "name": "NSX Manager",      "nodes": 3, "vcpu": 12, "memoryGiB": 48,    "storageGiB": 300 },
+            { "name": "NSX Edge",         "nodes": 2, "vcpu": 8,  "memoryGiB": 32,    "storageGiB": 200 },
+            { "name": "VCF Operations",   "nodes": 3, "vcpu": 16, "memoryGiB": 48,    "storageGiB": 274 },
+            { "name": "Fleet Manager",    "nodes": 1, "vcpu": 4,  "memoryGiB": 12,    "storageGiB": 194 },
+            { "name": "vCLS",             "nodes": 2, "vcpu": 1,  "memoryGiB": 0.125, "storageGiB": 2 }
+          ]
+        }
+      }
+    }
+  },
+
+  "memoryTiering": {
+    "description": "Memory tiering parameters. effectiveMemoryFactor is the multiple of host DRAM made available as usable memory when tiering is on; it is set to 1.45 (a 45% effective uplift). hotSetMaxPctOfDram is the largest active working set kept in DRAM. tierDrives is the number of whole local NVMe capacity drives each tiering-capable host dedicates to the memory tier; those drives leave vSAN (a drive cannot be shared between the tier and vSAN), so the host vSAN capacity and per-drive operations reserve drop to the remaining drives. It is set to 2.",
+    "usedIn": "The memory ledger (effectiveMemoryFactor) and the vSAN capacity ledger (tierDrives), only when --memory-tiering is on. The factor scales usable memory per host; tierDrives reduces usable vSAN capacity to the remaining drives.",
+    "effect": "A higher factor raises usable memory per host, which lowers the host count when memory is the limiting resource. A higher tierDrives lowers vSAN capacity per host, which can raise the host count when storage is the limiting resource.",
+    "effectiveMemoryFactor": 1.45,
+    "hotSetMaxPctOfDram": 50,
+    "tierDrives": 2
+  }
+}

@@ -14,5 +14,14 @@
 # deployment-state.json, Python environments).
 evs-deployments/
 
+# EVS Sizer output written to the working directory when the sizer runs from the
+# repo root, and any real RVTools exports used for testing -- never commit
+# customer inventory data.
+evs-sizing-*.json
+Plan/EVS-Sizer/tests/fixtures/rvtools/
+
 # Python bytecode, written when the release scripts or their tests run.
 __pycache__/
+
+# macOS Finder metadata.
+.DS_Store

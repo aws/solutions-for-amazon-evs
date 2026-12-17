@@ -1,0 +1,1047 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://amazon-evs-sizer/schemas/evs-sizing.json",
+  "title": "Amazon EVS Sizer - sizing output",
+  "description": "Self-contained EVS sizing result. Top level separates job metadata, the inventory read (input), the assumptions applied (constants plus CLI inputs), and the sizing (output). Each cluster carries an option for every instance type, fewest hosts first. Input is RVTools only. No pricing. The version field is the Amazon EVS Sizer tool version.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "job",
+    "input",
+    "assumptions",
+    "output"
+  ],
+  "properties": {
+    "version": {
+      "type": "string"
+    },
+    "job": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "region",
+        "vcfVersion",
+        "clusterLayout",
+        "status"
+      ],
+      "properties": {
+        "region": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "vcfVersion": {
+          "type": "string"
+        },
+        "clusterLayout": {
+          "enum": [
+            "pooled",
+            "source"
+          ]
+        },
+        "status": {
+          "enum": [
+            "OPTIONS",
+            "BLOCKED"
+          ]
+        }
+      }
+    },
+    "input": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "rawVmCount",
+        "clusters"
+      ],
+      "properties": {
+        "source": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "fileName",
+            "format"
+          ],
+          "properties": {
+            "fileName": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "format": {
+              "enum": [
+                "rvtools-xlsx"
+              ]
+            }
+          }
+        },
+        "rawVmCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "clusters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/inputCluster"
+          }
+        }
+      }
+    },
+    "assumptions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cliInput",
+        "constants",
+        "notes",
+        "hostCatalog"
+      ],
+      "properties": {
+        "cliInput": {
+          "$ref": "#/$defs/cliInput"
+        },
+        "constants": {
+          "$ref": "#/$defs/constants"
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "hostCatalog": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "physicalCores",
+              "logicalProcessors",
+              "dramTiB",
+              "rawVsanTiB"
+            ],
+            "properties": {
+              "physicalCores": {
+                "type": "integer"
+              },
+              "logicalProcessors": {
+                "type": "integer"
+              },
+              "dramTiB": {
+                "type": "number"
+              },
+              "rawVsanTiB": {
+                "type": "number"
+              }
+            }
+          }
+        }
+      }
+    },
+    "output": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sizedVmCount",
+        "excludedVmCount",
+        "excludedReason",
+        "fewest",
+        "clusters",
+        "solutionOptions"
+      ],
+      "properties": {
+        "sizedVmCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "excludedVmCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "excludedReason": {
+          "type": "string"
+        },
+        "fewest": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "required": [
+            "hostType",
+            "tiedWith",
+            "totalHosts",
+            "totalPhysicalCores"
+          ],
+          "properties": {
+            "hostType": {
+              "type": "string"
+            },
+            "tiedWith": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "totalHosts": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "totalPhysicalCores": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "clusters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/outputCluster"
+          }
+        },
+        "solutionOptions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/solutionOption"
+          }
+        },
+        "pooledComparison": {
+          "$ref": "#/$defs/outputCluster"
+        },
+        "unsizeableOptions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "hostType",
+              "reason"
+            ],
+            "properties": {
+              "hostType": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "inputCluster": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "vmCount",
+        "poweredOnVmCount",
+        "vcpu",
+        "memoryTiB",
+        "storageTiB",
+        "measuredCpuOvercommit"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "vmCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "poweredOnVmCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "vcpu": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "memoryTiB": {
+          "type": "number",
+          "minimum": 0
+        },
+        "storageTiB": {
+          "type": "number",
+          "minimum": 0
+        },
+        "measuredCpuOvercommit": {
+          "type": "string"
+        }
+      }
+    },
+    "outputCluster": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "managementCluster",
+        "options"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "managementCluster": {
+          "type": "boolean"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/option"
+          }
+        },
+        "unsizeableOptions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "hostType",
+              "reason"
+            ],
+            "properties": {
+              "hostType": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      }
+    },
+    "option": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "hostType",
+        "hosts",
+        "active",
+        "reserved",
+        "faultTolerance",
+        "vsanArchitecture",
+        "limitingResource",
+        "utilizationPct",
+        "resources",
+        "clusterCount",
+        "maxClusterSizeHosts"
+      ],
+      "properties": {
+        "hostType": {
+          "type": "string"
+        },
+        "hosts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "active": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reserved": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "faultTolerance": {
+          "$ref": "#/$defs/faultTolerance"
+        },
+        "vsanArchitecture": {
+          "enum": [
+            "vSAN ESA",
+            "external"
+          ]
+        },
+        "limitingResource": {
+          "enum": [
+            "cores",
+            "memoryTiB",
+            "storageTiB"
+          ]
+        },
+        "utilizationPct": {
+          "$ref": "#/$defs/utilizationPct"
+        },
+        "resources": {
+          "$ref": "#/$defs/resourceSet"
+        },
+        "clusterCount": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "maxClusterSizeHosts": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "childClusters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/childCluster"
+          }
+        }
+      }
+    },
+    "childCluster": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "hosts",
+        "active",
+        "reserved",
+        "managementCluster",
+        "faultTolerance",
+        "vsanArchitecture",
+        "limitingResource",
+        "utilizationPct",
+        "resources"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "hosts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "active": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reserved": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "managementCluster": {
+          "type": "boolean"
+        },
+        "faultTolerance": {
+          "$ref": "#/$defs/faultTolerance"
+        },
+        "vsanArchitecture": {
+          "enum": [
+            "vSAN ESA",
+            "external"
+          ]
+        },
+        "limitingResource": {
+          "enum": [
+            "cores",
+            "memoryTiB",
+            "storageTiB"
+          ]
+        },
+        "utilizationPct": {
+          "$ref": "#/$defs/utilizationPct"
+        },
+        "resources": {
+          "$ref": "#/$defs/resourceSet"
+        }
+      }
+    },
+    "utilizationPct": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cpu",
+        "memory",
+        "storage"
+      ],
+      "properties": {
+        "cpu": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "memory": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "storage": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      }
+    },
+    "resourceSet": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cores",
+        "memoryTiB",
+        "storageTiB"
+      ],
+      "properties": {
+        "cores": {
+          "$ref": "#/$defs/coresAxis"
+        },
+        "memoryTiB": {
+          "$ref": "#/$defs/memoryAxis"
+        },
+        "storageTiB": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/vsanStorageAxis"
+            },
+            {
+              "$ref": "#/$defs/externalStorage"
+            }
+          ]
+        }
+      }
+    },
+    "part": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "pct"
+      ],
+      "properties": {
+        "value": {
+          "type": "number"
+        },
+        "pct": {
+          "type": "number"
+        }
+      }
+    },
+    "consumed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "pct",
+        "workloads",
+        "sddcAppliances"
+      ],
+      "properties": {
+        "value": {
+          "type": "number"
+        },
+        "pct": {
+          "type": "number"
+        },
+        "workloads": {
+          "type": "number"
+        },
+        "sddcAppliances": {
+          "type": "number"
+        }
+      }
+    },
+    "coresAxis": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "total",
+        "consumed",
+        "reserved",
+        "free"
+      ],
+      "properties": {
+        "total": {
+          "type": "number"
+        },
+        "consumed": {
+          "$ref": "#/$defs/consumed"
+        },
+        "reserved": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "value",
+            "pct",
+            "headroom",
+            "admissionControl"
+          ],
+          "properties": {
+            "value": {
+              "type": "number"
+            },
+            "pct": {
+              "type": "number"
+            },
+            "headroom": {
+              "type": "number"
+            },
+            "admissionControl": {
+              "type": "number"
+            }
+          }
+        },
+        "free": {
+          "$ref": "#/$defs/part"
+        }
+      }
+    },
+    "memoryAxis": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "total",
+        "consumed",
+        "reserved",
+        "free"
+      ],
+      "properties": {
+        "total": {
+          "type": "number"
+        },
+        "consumed": {
+          "$ref": "#/$defs/consumed"
+        },
+        "reserved": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "value",
+            "pct",
+            "systemOverheads",
+            "admissionControl"
+          ],
+          "properties": {
+            "value": {
+              "type": "number"
+            },
+            "pct": {
+              "type": "number"
+            },
+            "systemOverheads": {
+              "type": "number"
+            },
+            "admissionControl": {
+              "type": "number"
+            }
+          }
+        },
+        "free": {
+          "$ref": "#/$defs/part"
+        }
+      }
+    },
+    "vsanStorageAxis": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "total",
+        "consumed",
+        "reserved",
+        "free"
+      ],
+      "properties": {
+        "total": {
+          "type": "number"
+        },
+        "consumed": {
+          "$ref": "#/$defs/consumed"
+        },
+        "reserved": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "value",
+            "pct",
+            "globalMetadata",
+            "operationsReserve",
+            "hostRebuildReserve"
+          ],
+          "properties": {
+            "value": {
+              "type": "number"
+            },
+            "pct": {
+              "type": "number"
+            },
+            "globalMetadata": {
+              "type": "number"
+            },
+            "operationsReserve": {
+              "type": "number"
+            },
+            "hostRebuildReserve": {
+              "type": "number"
+            }
+          }
+        },
+        "free": {
+          "$ref": "#/$defs/part"
+        },
+        "externalCapacityTiB": {
+          "type": "number",
+          "minimum": 0
+        },
+        "externalRawTiB": {
+          "type": "number",
+          "minimum": 0
+        },
+        "efficiencyPct": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "externalStorage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "external",
+        "externalCapacityTiB"
+      ],
+      "properties": {
+        "external": {
+          "const": true
+        },
+        "externalCapacityTiB": {
+          "type": "number",
+          "minimum": 0
+        },
+        "externalRawTiB": {
+          "type": "number",
+          "minimum": 0
+        },
+        "efficiencyPct": {
+          "type": "number",
+          "minimum": 0
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "faultTolerance": {
+      "enum": [
+        "FTT:1 RAID:1",
+        "FTT:2 RAID:6",
+        "FTT:1 RAID:5",
+        "FTT:2 RAID:1",
+        "external storage"
+      ]
+    },
+    "solutionOption": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "hostType",
+        "totalHosts",
+        "totalPhysicalCores",
+        "totalClusters",
+        "totalEnvironments",
+        "totalReservedHosts",
+        "perCluster"
+      ],
+      "properties": {
+        "hostType": {
+          "type": "string"
+        },
+        "totalHosts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "totalPhysicalCores": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "totalClusters": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "totalEnvironments": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "totalReservedHosts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "totalExternalRawTiB": {
+          "type": "number",
+          "minimum": 0
+        },
+        "totalExternalTiB": {
+          "type": "number",
+          "minimum": 0
+        },
+        "perCluster": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "hosts"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "hosts": {
+                "type": "integer"
+              }
+            }
+          }
+        }
+      }
+    },
+    "cliInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Values supplied or overridable from the command line.",
+      "required": [
+        "managementDeploymentModel",
+        "vcfDeploymentSize",
+        "managementCluster",
+        "includeInactive",
+        "cpuOvercommit",
+        "memoryOvercommit",
+        "diskOvercommit",
+        "storageLayout",
+        "externalSharePct",
+        "vsanStoragePolicy",
+        "memoryTiering",
+        "maxClusterSize",
+        "maxOptions",
+        "selectedClusters",
+        "vsanStoragePolicyByCluster",
+        "memoryTieringClusters"
+      ],
+      "properties": {
+        "managementDeploymentModel": {
+          "enum": [
+            "none",
+            "simple",
+            "ha"
+          ]
+        },
+        "vcfDeploymentSize": {
+          "enum": [
+            "small",
+            "medium",
+            "large"
+          ]
+        },
+        "managementCluster": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "includeInactive": {
+          "type": "boolean"
+        },
+        "cpuOvercommit": {
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "memoryOvercommit": {
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "diskOvercommit": {
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "storageLayout": {
+          "enum": [
+            "local",
+            "supplemental",
+            "diskless"
+          ]
+        },
+        "externalSharePct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "vsanStoragePolicy": {
+          "enum": [
+            "auto",
+            "ftt1-raid1",
+            "ftt1-raid5",
+            "ftt2-raid1",
+            "ftt2-raid6"
+          ]
+        },
+        "memoryTiering": {
+          "type": "string"
+        },
+        "maxClusterSize": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "maxOptions": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "selectedClusters": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "vsanStoragePolicyByCluster": {
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "auto",
+              "ftt1-raid1",
+              "ftt1-raid5",
+              "ftt2-raid1",
+              "ftt2-raid6"
+            ]
+          }
+        },
+        "memoryTieringClusters": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "constants": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Fixed in the config files; not command-line tunable.",
+      "required": [
+        "hyperThreadingWeightPct",
+        "cpuHeadroomPct",
+        "systemMemoryOverheadPct",
+        "globalMetadataPct",
+        "logStructuredFilesystemOverheadPct",
+        "operationsReservePerHostGB",
+        "operationsReserveDrivePct",
+        "operationsReserveDriveMetadataPct",
+        "operationsReserveDriveCapGB",
+        "hostRebuildReserveHosts",
+        "reserveCapPct",
+        "compressionRatio",
+        "cpuUtilizationPct",
+        "memoryUtilizationPct",
+        "externalStorageEfficiencyPct",
+        "defaultCpuOvercommitWhenUnmeasured",
+        "reservedHostsPerCluster",
+        "maxClusterSizeHosts",
+        "maxHostsPerEnvironment",
+        "maxVmsPerHost",
+        "minHostsPerCluster",
+        "autoVsanPolicyThresholdHosts",
+        "vsanArchitecture",
+        "raidPolicy"
+      ],
+      "properties": {
+        "hyperThreadingWeightPct": {
+          "type": "number"
+        },
+        "cpuHeadroomPct": {
+          "type": "number"
+        },
+        "systemMemoryOverheadPct": {
+          "type": "number"
+        },
+        "globalMetadataPct": {
+          "type": "number"
+        },
+        "logStructuredFilesystemOverheadPct": {
+          "type": "number"
+        },
+        "operationsReservePerHostGB": {
+          "type": "number"
+        },
+        "operationsReserveDrivePct": {
+          "type": "number"
+        },
+        "operationsReserveDriveMetadataPct": {
+          "type": "number"
+        },
+        "operationsReserveDriveCapGB": {
+          "type": "number"
+        },
+        "hostRebuildReserveHosts": {
+          "type": "number"
+        },
+        "reserveCapPct": {
+          "type": "number"
+        },
+        "compressionRatio": {
+          "type": "number"
+        },
+        "cpuUtilizationPct": {
+          "type": "number"
+        },
+        "memoryUtilizationPct": {
+          "type": "number"
+        },
+        "externalStorageEfficiencyPct": {
+          "type": "number"
+        },
+        "defaultCpuOvercommitWhenUnmeasured": {
+          "type": "string"
+        },
+        "reservedHostsPerCluster": {
+          "type": "integer"
+        },
+        "maxClusterSizeHosts": {
+          "type": "integer"
+        },
+        "maxHostsPerEnvironment": {
+          "type": "integer"
+        },
+        "maxVmsPerHost": {
+          "type": "integer"
+        },
+        "minHostsPerCluster": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "haWithVsan",
+            "simpleWithVsan",
+            "simpleNoVsan"
+          ],
+          "properties": {
+            "haWithVsan": {
+              "type": "integer"
+            },
+            "simpleWithVsan": {
+              "type": "integer"
+            },
+            "simpleNoVsan": {
+              "type": "integer"
+            }
+          }
+        },
+        "autoVsanPolicyThresholdHosts": {
+          "type": "integer"
+        },
+        "vsanArchitecture": {
+          "const": "ESA"
+        },
+        "raidPolicy": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

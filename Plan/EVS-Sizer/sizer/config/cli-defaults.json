@@ -1,0 +1,132 @@
+{
+  "_comment": "Default values for the command-line inputs. A value passed on the command line takes precedence; when a flag is omitted, the engine reads the default here. Each entry records the value, the flag that overrides it, where the value lands in the output, what it controls, and how it changes the result.",
+
+  "region": {
+    "value": "us-east-1",
+    "cliFlag": "--region",
+    "appliesTo": "job",
+    "description": "AWS Region the environment is sized for. Must be one of the Regions in the definition file; defaults to us-east-1 when not supplied.",
+    "usedIn": "Recorded in the job section of the output, and used to exclude instance types not offered in the Region.",
+    "effect": "Instance types not available in the Region are left out of the options."
+  },
+  "vcfVersion": {
+    "value": "9.1.1",
+    "cliFlag": "--vcf-version",
+    "appliesTo": "job",
+    "description": "VMware Cloud Foundation version the sizing targets.",
+    "usedIn": "Recorded in the job section of the output, and selects the management appliance set for that version.",
+    "effect": "A version with a different appliance set can change the host count when management is deployed."
+  },
+  "clusterLayout": {
+    "value": "pooled",
+    "cliFlag": "--cluster-layout",
+    "appliesTo": "job",
+    "description": "How the inventory is grouped into clusters. pooled ignores the source cluster boundaries and packs all virtual machines into clusters of at most maxClusterSize hosts; source keeps one cluster per source cluster read from the inventory, except that clusters too small to meet the minimum cluster size on any host type are combined into one (named in the notes) so they do not each pay a reserved host and the minimum-size floor. Both layouts pack whole clusters into EVS environments of at most 32 hosts.",
+    "usedIn": "Controls whether the output sizes the pool as one entry, whose options list its clusters, or one entry per source cluster.",
+    "effect": "Each cluster reserves one host, so the layout with fewer clusters reserves fewer hosts: pooling small source clusters into larger ones can lower the host count, and dividing a large pool into clusters of at most maxClusterSize hosts can raise it. The source layout reports a pooled comparison so both can be compared."
+  },
+  "managementDeploymentModel": {
+    "value": "ha",
+    "cliFlag": "--management-deployment-model",
+    "appliesTo": "cliInput",
+    "description": "Redundancy of the VCF management appliances. none adds no management footprint; simple runs the smaller control-plane node counts; ha runs the high availability node counts. The management NSX Manager runs a single node in simple and a three-node cluster in ha.",
+    "usedIn": "Sets the management footprint charged once per EVS environment, on each environment's management cluster, with no overcommit.",
+    "effect": "ha adds the largest footprint and none adds nothing. The effect is largest on small environments, where management is a bigger share of the total."
+  },
+  "vcfDeploymentSize": {
+    "value": "medium",
+    "cliFlag": "--vcf-deployment-size",
+    "appliesTo": "cliInput",
+    "description": "Size of the VCF management appliances: small, medium, or large.",
+    "usedIn": "Selects which management footprint from the definition file is charged once per EVS environment.",
+    "effect": "A larger size adds a larger management footprint, which can raise the host count of the cluster that carries management."
+  },
+  "managementCluster": {
+    "value": null,
+    "cliFlag": "--management-cluster",
+    "appliesTo": "cliInput",
+    "description": "Recorded for reference only. In the source layout the engine chooses each environment's management cluster by bin-packing clusters into 32-host environments; this value does not move the footprint.",
+    "usedIn": "Echoed into the output assumptions for reference; the per-environment bin-packing selects the actual management cluster.",
+    "effect": "Does not move the footprint; each environment's management cluster is chosen by bin-packing and reported as managementCluster in the output."
+  },
+  "includeInactive": {
+    "value": false,
+    "cliFlag": "--include-inactive",
+    "appliesTo": "cliInput",
+    "description": "Whether powered-off and suspended virtual machines are sized. false sizes powered-on machines only.",
+    "usedIn": "Filters which virtual machines contribute to demand.",
+    "effect": "Setting it true adds inactive machines to demand, which raises the host count."
+  },
+  "cpuOvercommit": {
+    "value": "measured",
+    "cliFlag": "--cpu-overcommit",
+    "appliesTo": "cliInput",
+    "description": "vCPU to physical core ratio used for sizing. measured reads the ratio from the host inventory. A ratio such as 4:1 plans for a chosen density instead.",
+    "usedIn": "Converts workload vCPU to physical cores in the CPU ledger.",
+    "effect": "A higher ratio packs more vCPU onto each core, which lowers the host count when CPU is the limiting resource. The CPU utilization constant (cpuUtilizationPct) is applied whether the ratio is measured or a planning value."
+  },
+  "memoryOvercommit": {
+    "value": "1:1",
+    "cliFlag": "--memory-overcommit",
+    "appliesTo": "cliInput",
+    "description": "Virtual to physical memory ratio. 1:1 plans for no memory overcommit. The memory utilization assumption (memoryUtilizationPct in constants.json, 80 percent) still applies, so at 1:1 the sizer plans physical memory for 80 percent of the configured workload memory.",
+    "usedIn": "Divides workload memory demand in the memory ledger: demand is configured memory times memoryUtilizationPct, divided by this ratio.",
+    "effect": "A higher ratio lowers physical memory demand, which lowers the host count when memory is the limiting resource."
+  },
+  "diskOvercommit": {
+    "value": "1:1",
+    "cliFlag": "--disk-overcommit",
+    "appliesTo": "cliInput",
+    "description": "Consumed-disk to physical-storage ratio applied to the In Use capacity read from the inventory. 1:1 sizes the full consumed capacity.",
+    "usedIn": "Divides workload storage demand in the storage ledger.",
+    "effect": "A higher ratio lowers physical storage demand, which lowers the host count when storage is the limiting resource."
+  },
+  "storageLayout": {
+    "value": "supplemental",
+    "cliFlag": "--storage-layout",
+    "appliesTo": "cliInput",
+    "description": "Where workload storage is placed. supplemental (the default) keeps vSAN as the primary datastore and places capacity beyond the vSAN pool on external storage; local keeps all storage on vSAN and adds hosts until it fits; diskless places all storage on external storage.",
+    "usedIn": "Selects how storage demand is split between vSAN and external storage.",
+    "effect": "Keeping storage on external storage lowers the vSAN demand, which can lower the host count when storage is the limiting resource."
+  },
+  "externalSharePct": {
+    "value": null,
+    "cliFlag": "--external-share",
+    "appliesTo": "cliInput",
+    "description": "Share of workload storage placed on external storage in the supplemental layout, as a percentage. Optional: omit it to let capacity beyond the vSAN pool spill to external storage; set it to move a fixed share (0 keeps everything on vSAN, same as the local layout).",
+    "usedIn": "Splits storage demand between vSAN and external storage in the supplemental layout.",
+    "effect": "A higher share moves more storage off vSAN, which can lower the host count when storage is the limiting resource."
+  },
+  "vsanStoragePolicy": {
+    "value": "auto",
+    "cliFlag": "--vsan-storage-policy",
+    "appliesTo": "cliInput",
+    "description": "vSAN protection scheme. auto selects the scheme from the cluster size; the explicit values fix the fault tolerance and RAID level.",
+    "usedIn": "Sets the storage protection multiplier in the storage ledger.",
+    "effect": "A scheme with more protection consumes more capacity per unit of stored data, which raises the host count when storage is the limiting resource."
+  },
+  "memoryTiering": {
+    "value": "off",
+    "cliFlag": "--memory-tiering",
+    "appliesTo": "cliInput",
+    "description": "Whether memory tiering is applied. Off by default: usable memory per host is the host DRAM less the system overhead. Pass --memory-tiering all (or on) to turn it on, which multiplies usable memory per host by the effective memory factor from the definition file.",
+    "usedIn": "Scales usable memory per host in the memory ledger.",
+    "effect": "When on, usable memory per host is higher, which lowers the host count when memory is the limiting resource; the default off raises the count."
+  },
+  "maxClusterSize": {
+    "value": 16,
+    "cliFlag": "--max-cluster-size",
+    "appliesTo": "cliInput",
+    "description": "Pooled layout only: the most hosts per cluster. The virtual machines are packed into clusters of at most this many hosts, each filled before the next is opened, and the clusters are packed whole into EVS environments of at most maxHostsPerEnvironment (32) hosts. A value above 32 is rejected. The source layout keeps each source cluster whole, rejects the command-line flag, and ignores a value set in a user defaults file; its pooled comparison uses the shipped default of 16.",
+    "usedIn": "The host limit per cluster in the pooled layout, including the management cluster, which holds the management appliances within the same limit.",
+    "effect": "A lower value produces more, smaller clusters, each with its own reserved host, which can raise the total host count."
+  },
+  "maxOptions": {
+    "value": null,
+    "cliFlag": "--max-options",
+    "appliesTo": "cliInput",
+    "description": "Maximum instance-type options returned per cluster. When omitted, every instance type is returned.",
+    "usedIn": "Caps how many options each cluster lists in the output.",
+    "effect": "Presentation only. It does not change the host count of any option."
+  }
+}

@@ -12,7 +12,8 @@ change anything in the user's account.
   environment:** switch to the guided deployment workflow in `SKILL.md` and
   keep the user's inputs. For deployment without EDO, point to the User
   Guide's [Getting started](https://docs.aws.amazon.com/evs/latest/userguide/getting-started.html).
-  Sizing inputs are in scope; calculating a real workload's host count isn't.
+  Sizing inputs are in scope for Q&A; computing a real workload's host count is
+  the sizing workflow in [sizer/size.md](sizer/size.md), not Q&A.
 - **Running a command or looking at the user's resources** outside a
   deployment task: say Q&A doesn't do that, and give the API or CLI reference
   page so the user can run it.

@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "evs-sizer"
+version = "1.2.0"
+description = "Estimate how many Amazon EVS hosts a VMware environment needs."
+requires-python = ">=3.10"
+dependencies = [
+    "openpyxl>=3.1,<4",
+]
+# jsonschema is a TEST-only dependency (requirements-dev.txt): the structural
+# schema check runs in the suite, not at run time, so the runtime has no native
+# dependencies.
+
+[project.scripts]
+evs-sizer = "sizer.cli:main"
+
+[tool.setuptools]
+packages = ["sizer"]
+
+[tool.setuptools.package-data]
+sizer = ["config/*.json", "schema/*.json"]

@@ -1,0 +1,3127 @@
+{
+  "version": "1.2.0",
+  "job": {
+    "region": "eu-west-1",
+    "vcfVersion": "9.1.1",
+    "clusterLayout": "source",
+    "status": "OPTIONS"
+  },
+  "input": {
+    "source": {
+      "fileName": "sample-source.xlsx",
+      "format": "rvtools-xlsx"
+    },
+    "rawVmCount": 530,
+    "clusters": [
+      {
+        "name": "Production",
+        "vmCount": 320,
+        "poweredOnVmCount": 300,
+        "vcpu": 2400,
+        "memoryTiB": 18.75,
+        "storageTiB": 35.16,
+        "measuredCpuOvercommit": "5:1"
+      },
+      {
+        "name": "Analytics",
+        "vmCount": 60,
+        "poweredOnVmCount": 60,
+        "vcpu": 960,
+        "memoryTiB": 7.5,
+        "storageTiB": 14.06,
+        "measuredCpuOvercommit": "5:1"
+      },
+      {
+        "name": "Web",
+        "vmCount": 150,
+        "poweredOnVmCount": 150,
+        "vcpu": 600,
+        "memoryTiB": 2.34,
+        "storageTiB": 5.86,
+        "measuredCpuOvercommit": "5:1"
+      }
+    ]
+  },
+  "assumptions": {
+    "cliInput": {
+      "managementDeploymentModel": "simple",
+      "vcfDeploymentSize": "small",
+      "managementCluster": null,
+      "includeInactive": false,
+      "cpuOvercommit": "measured",
+      "memoryOvercommit": "1:1",
+      "diskOvercommit": "1:1",
+      "storageLayout": "supplemental",
+      "externalSharePct": null,
+      "vsanStoragePolicy": "auto",
+      "memoryTiering": "off",
+      "maxClusterSize": 16,
+      "maxOptions": null,
+      "selectedClusters": null,
+      "vsanStoragePolicyByCluster": {},
+      "memoryTieringClusters": []
+    },
+    "constants": {
+      "hyperThreadingWeightPct": 25,
+      "cpuHeadroomPct": 15,
+      "systemMemoryOverheadPct": 5,
+      "globalMetadataPct": 10,
+      "logStructuredFilesystemOverheadPct": 13,
+      "operationsReservePerHostGB": 765,
+      "operationsReserveDrivePct": 5,
+      "operationsReserveDriveMetadataPct": 0.25,
+      "operationsReserveDriveCapGB": 100,
+      "hostRebuildReserveHosts": 1,
+      "reserveCapPct": 30,
+      "compressionRatio": 1.25,
+      "cpuUtilizationPct": 30,
+      "memoryUtilizationPct": 80,
+      "externalStorageEfficiencyPct": 50,
+      "defaultCpuOvercommitWhenUnmeasured": "4:1",
+      "reservedHostsPerCluster": 1,
+      "maxClusterSizeHosts": 96,
+      "maxHostsPerEnvironment": 32,
+      "maxVmsPerHost": 200,
+      "minHostsPerCluster": {
+        "haWithVsan": 4,
+        "simpleWithVsan": 3,
+        "simpleNoVsan": 2
+      },
+      "autoVsanPolicyThresholdHosts": 7,
+      "vsanArchitecture": "ESA",
+      "raidPolicy": "auto: FTT1 RAID-5 (adaptive) below 7 hosts, FTT2 RAID-6 at 7 or more"
+    },
+    "notes": [
+      "At the simple small deployment, VCF 9.1.1 places these management appliances as individual VMs on each environment's management cluster: SDDC Manager x1, vCenter Server x1, NSX Manager x1, NSX Edge x2, VCF Operations x1, License Server x1, VCF Management Services control node x1, VCF Management Services worker node x2.",
+      "Each EVS environment's management appliances are placed on one cluster in that environment, its management cluster, as individual VMs, each charged at full reservation (no overcommit or utilization factor) and bin packed together with that cluster's workload VMs. Management is charged once per environment rather than once per cluster.",
+      "vSphere HA admission control reserves 1 host per cluster so workloads can fail over; its CPU and memory are excluded from the usable cores and memory. Its disk still contributes to the shared vSAN pool, so storage is sized across all hosts.",
+      "The vSAN storage policy is automatic: clusters below 7 hosts use FTT:1 RAID:5 (adaptive: a 2+1 stripe on 5 hosts or fewer, a 4+1 stripe above that), and clusters at or above it use FTT:2 RAID:6.",
+      "Minimum cluster size is 4 hosts for a management cluster under high availability management (with vSAN or external storage); every other cluster needs 3 hosts with vSAN or 2 without vSAN.",
+      "Host counts come from bin packing the virtual machines onto hosts by cores and memory, with a maximum of 200 virtual machines per host.",
+      "CPU overcommit is measured from the inventory; the 30% CPU utilization factor is applied.",
+      "In the default supplemental layout each option fills vSAN to its usable capacity and reports any workload storage that does not fit as external storage (externalRawTiB, and externalCapacityTiB after the external storage efficiency); the overflow is not sized into more hosts. Diskless host types place all workload storage on external storage.",
+      "By default, storage beyond the vSAN pool is placed on external storage (FSx for NetApp ONTAP) rather than adding hosts. If you need all storage on vSAN, where hosts are added until everything fits, run with --storage-layout local. To move a fixed share to external storage, add --external-share.",
+      "Each source cluster is kept whole and packed into EVS environments of at most 32 hosts, largest first; a cluster that does not fit an open environment opens a new one. A source cluster that needs more than 32 hosts of a host type cannot be sized on that type.",
+      "Every cluster of the recommended i7i.metal-48xl option was re-packed with its final virtual machines and holds them within its host count: 510 workload VMs and 10 management appliance VMs (10 per environment) across 1 environment(s), each at or under 32 hosts."
+    ],
+    "hostCatalog": {
+      "i4i.metal": {
+        "physicalCores": 64,
+        "logicalProcessors": 128,
+        "dramTiB": 1.0,
+        "rawVsanTiB": 27.28
+      },
+      "i7i.metal-24xl": {
+        "physicalCores": 48,
+        "logicalProcessors": 96,
+        "dramTiB": 0.75,
+        "rawVsanTiB": 20.46
+      },
+      "i7i.metal-48xl": {
+        "physicalCores": 96,
+        "logicalProcessors": 192,
+        "dramTiB": 1.5,
+        "rawVsanTiB": 40.92
+      },
+      "i7ie.metal-24xl": {
+        "physicalCores": 48,
+        "logicalProcessors": 96,
+        "dramTiB": 0.75,
+        "rawVsanTiB": 54.57
+      },
+      "r7i.metal-24xl": {
+        "physicalCores": 48,
+        "logicalProcessors": 96,
+        "dramTiB": 0.75,
+        "rawVsanTiB": 0
+      },
+      "r7i.metal-48xl": {
+        "physicalCores": 96,
+        "logicalProcessors": 192,
+        "dramTiB": 1.5,
+        "rawVsanTiB": 0
+      }
+    }
+  },
+  "output": {
+    "sizedVmCount": 510,
+    "excludedVmCount": 20,
+    "excludedReason": "powered-off or suspended virtual machines, and templates; templates are counted for storage only",
+    "fewest": {
+      "hostType": "i7i.metal-48xl",
+      "tiedWith": [
+        "r7i.metal-48xl"
+      ],
+      "totalHosts": 21,
+      "totalPhysicalCores": 2016
+    },
+    "clusters": [
+      {
+        "name": "Production",
+        "managementCluster": true,
+        "options": [
+          {
+            "hostType": "i7i.metal-48xl",
+            "hosts": 12,
+            "active": 11,
+            "reserved": 1,
+            "faultTolerance": "FTT:2 RAID:6",
+            "vsanArchitecture": "vSAN ESA",
+            "limitingResource": "memoryTiB",
+            "utilizationPct": {
+              "cpu": 17.5,
+              "memory": 96.6,
+              "storage": 15.0
+            },
+            "resources": {
+              "cores": {
+                "total": 1440,
+                "consumed": {
+                  "value": 196,
+                  "pct": 13.61,
+                  "workloads": 144,
+                  "sddcAppliances": 52
+                },
+                "reserved": {
+                  "value": 318,
+                  "pct": 22.08,
+                  "headroom": 216,
+                  "admissionControl": 102
+                },
+                "free": {
+                  "value": 926,
+                  "pct": 64.31
+                }
+              },
+              "memoryTiB": {
+                "total": 18.0,
+                "consumed": {
+                  "value": 15.14,
+                  "pct": 84.11,
+                  "workloads": 15.0,
+                  "sddcAppliances": 0.14
+                },
+                "reserved": {
+                  "value": 2.32,
+                  "pct": 12.89,
+                  "systemOverheads": 0.9,
+                  "admissionControl": 1.42
+                },
+                "free": {
+                  "value": 0.54,
+                  "pct": 3.0
+                }
+              },
+              "storageTiB": {
+                "total": 491.04,
+                "consumed": {
+                  "value": 56.92,
+                  "pct": 11.59,
+                  "workloads": 47.67,
+                  "sddcAppliances": 9.25
+                },
+                "reserved": {
+                  "value": 112.7,
+                  "pct": 22.95,
+                  "globalMetadata": 49.1,
+                  "operationsReserve": 22.67,
+                  "hostRebuildReserve": 40.92
+                },
+                "free": {
+                  "value": 321.42,
+                  "pct": 65.46
+                }
+              }
+            },
+            "clusterCount": 1,
+            "maxClusterSizeHosts": 32
+          },
+          {
+            "hostType": "r7i.metal-48xl",
+            "hosts": 12,
+            "active": 11,
+            "reserved": 1,
+            "faultTolerance": "external storage",
+            "vsanArchitecture": "external",
+            "limitingResource": "memoryTiB",
+            "utilizationPct": {
+              "cpu": 17.5,
+              "memory": 96.6,
+              "storage": null
+            },
+            "resources": {
+              "cores": {
+                "total": 1440,
+                "consumed": {
+                  "value": 196,
+                  "pct": 13.61,
+                  "workloads": 144,
+                  "sddcAppliances": 52
+                },
+                "reserved": {
+                  "value": 318,
+                  "pct": 22.08,
+                  "headroom": 216,
+                  "admissionControl": 102
+                },
+                "free": {
+                  "value": 926,
+                  "pct": 64.31
+                }
+              },
+              "memoryTiB": {
+                "total": 18.0,
+                "consumed": {
+                  "value": 15.14,
+                  "pct": 84.11,
+                  "workloads": 15.0,
+                  "sddcAppliances": 0.14
+                },
+                "reserved": {
+                  "value": 2.32,
+                  "pct": 12.89,
+                  "systemOverheads": 0.9,
+                  "admissionControl": 1.42
+                },
+                "free": {
+                  "value": 0.54,
+                  "pct": 3.0
+                }
+              },
+              "storageTiB": {
+                "external": true,
+                "externalRawTiB": 41.98,
+                "externalCapacityTiB": 20.99,
+                "efficiencyPct": 50,
+                "note": "All workload storage is placed on external storage. externalRawTiB is the raw stored data; externalCapacityTiB is after the external storage efficiency. It is not sized into hosts."
+              }
+            },
+            "clusterCount": 1,
+            "maxClusterSizeHosts": 32
+          },
+          {
+            "hostType": "i4i.metal",
+            "hosts": 18,
+            "active": 17,
+            "reserved": 1,
+            "faultTolerance": "FTT:2 RAID:6",
+            "vsanArchitecture": "vSAN ESA",
+            "limitingResource": "memoryTiB",
+            "utilizationPct": {
+              "cpu": 17.0,
+              "memory": 93.7,
+              "storage": 14.7
+            },
+            "resources": {
+              "cores": {
+                "total": 1440,
+                "consumed": {
+                  "value": 196,
+                  "pct": 13.61,
+                  "workloads": 144,
+                  "sddcAppliances": 52
+                },
+                "reserved": {
+                  "value": 284,
+                  "pct": 19.72,
+                  "headroom": 216,
+                  "admissionControl": 68
+                },
+                "free": {
+                  "value": 960,
+                  "pct": 66.67
+                }
+              },
+              "memoryTiB": {
+                "total": 18.0,
+                "consumed": {
+                  "value": 15.14,
+                  "pct": 84.11,
+                  "workloads": 15.0,
+                  "sddcAppliances": 0.14
+                },
+                "reserved": {
+                  "value": 1.85,
+                  "pct": 10.28,
+                  "systemOverheads": 0.9,
+                  "admissionControl": 0.95
+                },
+                "free": {
+                  "value": 1.01,
+                  "pct": 5.61
+                }
+              },
+              "storageTiB": {
+                "total": 491.04,
+                "consumed": {
+                  "value": 56.92,
+                  "pct": 11.59,
+                  "workloads": 47.67,
+                  "sddcAppliances": 9.25
+                },
+                "reserved": {
+                  "value": 103.23,
+                  "pct": 21.02,
+                  "globalMetadata": 49.1,
+                  "operationsReserve": 26.85,
+                  "hostRebuildReserve": 27.28
+                },
+                "free": {
+                  "value": 330.89,
+                  "pct": 67.39
+                }
+              }
+            },
+            "clusterCount": 1,
+            "maxClusterSizeHosts": 32
+          },
+          {
+            "hostType": "i7i.metal-24xl",
+            "hosts": 23,
+            "active": 22,
+            "reserved": 1,
+            "faultTolerance": "FTT:2 RAID:6",
+            "vsanArchitecture": "vSAN ESA",
+            "limitingResource": "memoryTiB",
+            "utilizationPct": {
+              "cpu": 17.5,
+              "memory": 96.6,
+              "storage": 15.2
+            },
+            "resources": {
+              "cores": {
+                "total": 1380,
+                "consumed": {
+                  "value": 196,
+                  "pct": 14.2,
+                  "workloads": 144,
+                  "sddcAppliances": 52
+                },
+                "reserved": {
+                  "value": 258,
+                  "pct": 18.7,
+                  "headroom": 207,
+                  "admissionControl": 51
+                },
+                "free": {
+                  "value": 926,
+                  "pct": 67.1
+                }
+              },
+              "memoryTiB": {
+                "total": 17.25,
+                "consumed": {
+                  "value": 15.14,
+                  "pct": 87.77,
+                  "workloads": 15.0,
+                  "sddcAppliances": 0.14
+                },
+                "reserved": {
+                  "value": 1.57,
+                  "pct": 9.1,
+                  "systemOverheads": 0.86,
+                  "admissionControl": 0.71
+                },
+                "free": {
+                  "value": 0.54,
+                  "pct": 3.13
+                }
+              },
+              "storageTiB": {
+                "total": 470.58,
+                "consumed": {
+                  "value": 56.92,
+                  "pct": 12.1,
+                  "workloads": 47.67,
+                  "sddcAppliances": 9.25
+                },
+                "reserved": {
+                  "value": 97.25,
+                  "pct": 20.67,
+                  "globalMetadata": 47.06,
+                  "operationsReserve": 29.73,
+                  "hostRebuildReserve": 20.46
+                },
+                "free": {
+                  "value": 316.41,
+                  "pct": 67.24
+                }
+              }
+            },
+            "clusterCount": 1,
+            "maxClusterSizeHosts": 32
+          },
+          {
+            "hostType": "i7ie.metal-24xl",
+            "hosts": 23,
+            "active": 22,
+            "reserved": 1,
+            "faultTolerance": "FTT:2 RAID:6",
+            "vsanArchitecture": "vSAN ESA",
+            "limitingResource": "memoryTiB",
+            "utilizationPct": {
+              "cpu": 17.5,
+              "memory": 96.6,
+              "storage": 5.5
+            },
+            "resources": {
+              "cores": {
+                "total": 1380,
+                "consumed": {
+                  "value": 196,
+                  "pct": 14.2,
+                  "workloads": 144,
+                  "sddcAppliances": 52
+                },
+                "reserved": {
+                  "value": 258,
+                  "pct": 18.7,
+                  "headroom": 207,
+                  "admissionControl": 51
+                },
+                "free": {
+                  "value": 926,
+                  "pct": 67.1
+                }
+              },
+              "memoryTiB": {
+                "total": 17.25,
+                "consumed": {
+                  "value": 15.14,
+                  "pct": 87.77,
+                  "workloads": 15.0,
+                  "sddcAppliances": 0.14
+                },
+                "reserved": {
+                  "value": 1.57,
+                  "pct": 9.1,
+                  "systemOverheads": 0.86,
+                  "admissionControl": 0.71
+                },
+                "free": {
+                  "value": 0.54,
+                  "pct": 3.13
+                }
+              },
+              "storageTiB": {
+                "total": 1255.11,
+                "consumed": {
+                  "value": 56.92,
+                  "pct": 4.54,
+                  "workloads": 47.67,
+                  "sddcAppliances": 9.25
+                },
+                "reserved": {
+                  "value": 215.96,
+                  "pct": 17.21,
+                  "globalMetadata": 125.51,
+                  "operationsReserve": 35.88,
+                  "hostRebuildReserve": 54.57
+                },
+                "free": {
+                  "value": 982.23,
+                  "pct": 78.26
+                }
+              }
+            },
+            "clusterCount": 1,
+            "maxClusterSizeHosts": 32
+          },
+          {
+            "hostType": "r7i.metal-24xl",
+            "hosts": 23,
+            "active": 22,
+            "reserved": 1,
+            "faultTolerance": "external storage",
+            "vsanArchitecture": "external",
+            "limitingResource": "memoryTiB",
+            "utilizationPct": {
+              "cpu": 17.5,
+              "memory": 96.6,
+              "storage": null
+            },
+            "resources": {
+              "cores": {
+                "total": 1380,
+                "consumed": {
+                  "value": 196,
+                  "pct": 14.2,
+                  "workloads": 144,
+                  "sddcAppliances": 52
+                },
+                "reserved": {
+                  "value": 258,
+                  "pct": 18.7,
+                  "headroom": 207,
+                  "admissionControl": 51
+                },
+                "free": {
+                  "value": 926,
+                  "pct": 67.1
+                }
+              },
+              "memoryTiB": {
+                "total": 17.25,
+                "consumed": {
+                  "value": 15.14,
+                  "pct": 87.77,
+                  "workloads": 15.0,
+                  "sddcAppliances": 0.14
+                },
+                "reserved": {
+                  "value": 1.57,
+                  "pct": 9.1,
+                  "systemOverheads": 0.86,
+                  "admissionControl": 0.71
+                },
+                "free": {
+                  "value": 0.54,
+                  "pct": 3.13
+                }
+              },
+              "storageTiB": {
+                "external": true,
+                "externalRawTiB": 41.98,
+                "externalCapacityTiB": 20.99,
+                "efficiencyPct": 50,
+                "note": "All workload storage is placed on external storage. externalRawTiB is the raw stored data; externalCapacityTiB is after the external storage efficiency. It is not sized into hosts."
+              }
+            },
+            "clusterCount": 1,
+            "maxClusterSizeHosts": 32
+          }
+        ],
+        "unsizeableOptions": []
+      },
+      {
+        "name": "Analytics",
+        "managementCluster": false,
+        "options": [
+          {
+            "hostType": "i7i.metal-48xl",
+            "hosts": 6,
+            "active": 5,
+            "reserved": 1,
+            "faultTolerance": "FTT:1 RAID:5",
+            "vsanArchitecture": "vSAN ESA",
+            "limitingResource": "memoryTiB",
+            "utilizationPct": {
+              "cpu": 11.4,
+              "memory": 84.2,
+              "storage": 9.4
+            },
+            "resources": {
+              "cores": {
+                "total": 720,
+                "consumed": {
+                  "value": 58,
+                  "pct": 8.06,
+                  "workloads": 58,
+                  "sddcAppliances": 0
+                },
+                "reserved": {
+                  "value": 210,
+                  "pct": 29.17,
+                  "headroom": 108,
+                  "admissionControl": 102
+                },
+                "free": {
+                  "value": 452,
+                  "pct": 62.78
+                }
+              },
+              "memoryTiB": {
+                "total": 9.0,
+                "consumed": {
+                  "value": 6.0,
+                  "pct": 66.67,
+                  "workloads": 6.0,
+                  "sddcAppliances": 0.0
+                },
+                "reserved": {
+                  "value": 1.87,
+                  "pct": 20.78,
+                  "systemOverheads": 0.45,
+                  "admissionControl": 1.42
+                },
+                "free": {
+                  "value": 1.13,
+                  "pct": 12.56
+                }
+              },
+              "storageTiB": {
+                "total": 245.52,
+                "consumed": {
+                  "value": 15.89,
+                  "pct": 6.47,
+                  "workloads": 15.89,
+                  "sddcAppliances": 0.0
+                },
+                "reserved": {
+                  "value": 76.81,
+                  "pct": 31.28,
+                  "globalMetadata": 24.55,
+                  "operationsReserve": 11.34,
+                  "hostRebuildReserve": 40.92
+                },
+                "free": {
+                  "value": 152.82,
+                  "pct": 62.24
+                }
+              }
+            },
+            "clusterCount": 1,
+            "maxClusterSizeHosts": 32
+          },
+          {
+            "hostType": "r7i.metal-48xl",
+            "hosts": 6,
+            "active": 5,
+            "reserved": 1,
+            "faultTolerance": "external storage",
+            "vsanArchitecture": "external",
+            "limitingResource": "memoryTiB",
+            "utilizationPct": {
+              "cpu": 11.4,
+              "memory": 84.2,
+              "storage": null
+            },
+            "resources": {
+              "cores": {
+                "total": 720,
+                "consumed": {
+                  "value": 58,
+                  "pct": 8.06,
+                  "workloads": 58,
+                  "sddcAppliances": 0
+                },
+                "reserved": {
+                  "value": 210,
+                  "pct": 29.17,
+                  "headroom": 108,
+                  "admissionControl": 102
+                },
+                "free": {
+                  "value": 452,
+                  "pct": 62.78
+                }
+              },
+              "memoryTiB": {
+                "total": 9.0,
+                "consumed": {
+                  "value": 6.0,
+                  "pct": 66.67,
+                  "workloads": 6.0,
+                  "sddcAppliances": 0.0
+                },
+                "reserved": {
+                  "value": 1.87,
+                  "pct": 20.78,
+                  "systemOverheads": 0.45,
+                  "admissionControl": 1.42
+                },
+                "free": {
+                  "value": 1.13,
+                  "pct": 12.56
+                }
+              },
+              "storageTiB": {
+                "external": true,
+                "externalRawTiB": 14.06,
+                "externalCapacityTiB": 7.03,
+                "efficiencyPct": 50,
+                "note": "All workload storage is placed on external storage. externalRawTiB is the raw stored data; externalCapacityTiB is after the external storage efficiency. It is not sized into hosts."
+              }
+            },
+            "clusterCount": 1,
+            "maxClusterSizeHosts": 32
+          },
+          {
+            "hostType": "i4i.metal",
+            "hosts": 8,
+            "active": 7,
+            "reserved": 1,
+            "faultTolerance": "FTT:2 RAID:6",
+            "vsanArchitecture": "vSAN ESA",
+            "limitingResource": "memoryTiB",
+            "utilizationPct": {
+              "cpu": 12.2,
+              "memory": 90.2,
+              "storage": 12.1
+            },
+            "resources": {
+              "cores": {
+                "total": 640,
+                "consumed": {
+                  "value": 58,
+                  "pct": 9.06,
+                  "workloads": 58,
+                  "sddcAppliances": 0
+                },
+                "reserved": {
+                  "value": 164,
+                  "pct": 25.62,
+                  "headroom": 96,
+                  "admissionControl": 68
+                },
+                "free": {
+                  "value": 418,
+                  "pct": 65.31
+                }
+              },
+              "memoryTiB": {
+                "total": 8.0,
+                "consumed": {
+                  "value": 6.0,
+                  "pct": 75.0,
+                  "workloads": 6.0,
+                  "sddcAppliances": 0.0
+                },
+                "reserved": {
+                  "value": 1.35,
+                  "pct": 16.88,
+                  "systemOverheads": 0.4,
+                  "admissionControl": 0.95
+                },
+                "free": {
+                  "value": 0.65,
+                  "pct": 8.12
+                }
+              },
+              "storageTiB": {
+                "total": 218.24,
+                "consumed": {
+                  "value": 19.07,
+                  "pct": 8.74,
+                  "workloads": 19.07,
+                  "sddcAppliances": 0.0
+                },
+                "reserved": {
+                  "value": 61.04,
+                  "pct": 27.97,
+                  "globalMetadata": 21.82,
+                  "operationsReserve": 11.93,
+                  "hostRebuildReserve": 27.28
+                },
+                "free": {
+                  "value": 138.13,
+                  "pct": 63.29
+                }
+              }
+            },
+            "clusterCount": 1,
+            "maxClusterSizeHosts": 32
+          },
+          {
+            "hostType": "i7i.metal-24xl",
+            "hosts": 10,
+            "active": 9,
+            "reserved": 1,
+            "faultTolerance": "FTT:2 RAID:6",
+            "vsanArchitecture": "vSAN ESA",
+            "limitingResource": "memoryTiB",
+            "utilizationPct": {
+              "cpu": 24.0,
+              "memory": 95.8,
+              "storage": 18.8
+            },
+            "resources": {
+              "cores": {
+                "total": 600,
+                "consumed": {
+                  "value": 110,
+                  "pct": 18.33,
+                  "workloads": 58,
+                  "sddcAppliances": 52
+                },
+                "reserved": {
+                  "value": 141,
+                  "pct": 23.5,
+                  "headroom": 90,
+                  "admissionControl": 51
+                },
+                "free": {
+                  "value": 349,
+                  "pct": 58.17
+                }
+              },
+              "memoryTiB": {
+                "total": 7.5,
+                "consumed": {
+                  "value": 6.14,
+                  "pct": 81.87,
+                  "workloads": 6.0,
+                  "sddcAppliances": 0.14
+                },
+                "reserved": {
+                  "value": 1.09,
+                  "pct": 14.53,
+                  "systemOverheads": 0.38,
+                  "admissionControl": 0.71
+                },
+                "free": {
+                  "value": 0.27,
+                  "pct": 3.6
+                }
+              },
+              "storageTiB": {
+                "total": 204.6,
+                "consumed": {
+                  "value": 28.32,
+                  "pct": 13.84,
+                  "workloads": 19.07,
+                  "sddcAppliances": 9.25
+                },
+                "reserved": {
+                  "value": 53.85,
+                  "pct": 26.32,
+                  "globalMetadata": 20.46,
+                  "operationsReserve": 12.93,
+                  "hostRebuildReserve": 20.46
+                },
+                "free": {
+                  "value": 122.43,
+                  "pct": 59.84
+                }
+              }
+            },
+            "clusterCount": 1,
+            "maxClusterSizeHosts": 32
+          },
+          {
+            "hostType": "i7ie.metal-24xl",
+            "hosts": 10,
+            "active": 9,
+            "reserved": 1,
+            "faultTolerance": "FTT:2 RAID:6",
+            "vsanArchitecture": "vSAN ESA",
+            "limitingResource": "memoryTiB",
+            "utilizationPct": {
+              "cpu": 24.0,
+              "memory": 95.8,
+              "storage": 6.7
+            },
+            "resources": {
+              "cores": {
+                "total": 600,
+                "consumed": {
+                  "value": 110,
+                  "pct": 18.33,
+                  "workloads": 58,
+                  "sddcAppliances": 52
+                },
+                "reserved": {
+                  "value": 141,
+                  "pct": 23.5,
+                  "headroom": 90,
+                  "admissionControl": 51
+                },
+                "free": {
+                  "value": 349,
+                  "pct": 58.17
+                }
+              },
+              "memoryTiB": {
+                "total": 7.5,
+                "consumed": {
+                  "value": 6.14,
+                  "pct": 81.87,
+                  "workloads": 6.0,
+                  "sddcAppliances": 0.14
+                },
+                "reserved": {
+                  "value": 1.09,
+                  "pct": 14.53,
+                  "systemOverheads": 0.38,
+                  "admissionControl": 0.71
+                },
+                "free": {
+                  "value": 0.27,
+                  "pct": 3.6
+                }
+              },
+              "storageTiB": {
+                "total": 545.7,
+                "consumed": {
+                  "value": 28.32,
+                  "pct": 5.19,
+                  "workloads": 19.07,
+                  "sddcAppliances": 9.25
+                },
+                "reserved": {
+                  "value": 124.74,
+                  "pct": 22.86,
+                  "globalMetadata": 54.57,
+                  "operationsReserve": 15.6,
+                  "hostRebuildReserve": 54.57
+                },
+                "free": {
+                  "value": 392.64,
+                  "pct": 71.95
+                }
+              }
+            },
+            "clusterCount": 1,
+            "maxClusterSizeHosts": 32
+          },
+          {
+            "hostType": "r7i.metal-24xl",
+            "hosts": 10,
+            "active": 9,
+            "reserved": 1,
+            "faultTolerance": "external storage",
+            "vsanArchitecture": "external",
+            "limitingResource": "memoryTiB",
+            "utilizationPct": {
+              "cpu": 24.0,
+              "memory": 95.8,
+              "storage": null
+            },
+            "resources": {
+              "cores": {
+                "total": 600,
+                "consumed": {
+                  "value": 110,
+                  "pct": 18.33,
+                  "workloads": 58,
+                  "sddcAppliances": 52
+                },
+                "reserved": {
+                  "value": 141,
+                  "pct": 23.5,
+                  "headroom": 90,
+                  "admissionControl": 51
+                },
+                "free": {
+                  "value": 349,
+                  "pct": 58.17
+                }
+              },
+              "memoryTiB": {
+                "total": 7.5,
+                "consumed": {
+                  "value": 6.14,
+                  "pct": 81.87,
+                  "workloads": 6.0,
+                  "sddcAppliances": 0.14
+                },
+                "reserved": {
+                  "value": 1.09,
+                  "pct": 14.53,
+                  "systemOverheads": 0.38,
+                  "admissionControl": 0.71
+                },
+                "free": {
+                  "value": 0.27,
+                  "pct": 3.6
+                }
+              },
+              "storageTiB": {
+                "external": true,
+                "externalRawTiB": 20.88,
+                "externalCapacityTiB": 10.44,
+                "efficiencyPct": 50,
+                "note": "All workload storage is placed on external storage. externalRawTiB is the raw stored data; externalCapacityTiB is after the external storage efficiency. It is not sized into hosts."
+              }
+            },
+            "clusterCount": 1,
+            "maxClusterSizeHosts": 32
+          }
+        ],
+        "unsizeableOptions": []
+      },
+      {
+        "name": "Web",
+        "managementCluster": false,
+        "options": [
+          {
+            "hostType": "i4i.metal",
+            "hosts": 3,
+            "active": 2,
+            "reserved": 1,
+            "faultTolerance": "FTT:1 RAID:5",
+            "vsanArchitecture": "vSAN ESA",
+            "limitingResource": "memoryTiB",
+            "utilizationPct": {
+              "cpu": 26.5,
+              "memory": 98.9,
+              "storage": 16.2
+            },
+            "resources": {
+              "cores": {
+                "total": 240,
+                "consumed": {
+                  "value": 36,
+                  "pct": 15.0,
+                  "workloads": 36,
+                  "sddcAppliances": 0
+                },
+                "reserved": {
+                  "value": 104,
+                  "pct": 43.33,
+                  "headroom": 36,
+                  "admissionControl": 68
+                },
+                "free": {
+                  "value": 100,
+                  "pct": 41.67
+                }
+              },
+              "memoryTiB": {
+                "total": 3.0,
+                "consumed": {
+                  "value": 1.88,
+                  "pct": 62.67,
+                  "workloads": 1.88,
+                  "sddcAppliances": 0.0
+                },
+                "reserved": {
+                  "value": 1.1,
+                  "pct": 36.67,
+                  "systemOverheads": 0.15,
+                  "admissionControl": 0.95
+                },
+                "free": {
+                  "value": 0.02,
+                  "pct": 0.67
+                }
+              },
+              "storageTiB": {
+                "total": 81.84,
+                "consumed": {
+                  "value": 7.95,
+                  "pct": 9.71,
+                  "workloads": 7.95,
+                  "sddcAppliances": 0.0
+                },
+                "reserved": {
+                  "value": 32.74,
+                  "pct": 40.0,
+                  "globalMetadata": 8.18,
+                  "operationsReserve": 4.47,
+                  "hostRebuildReserve": 27.28
+                },
+                "free": {
+                  "value": 41.15,
+                  "pct": 50.28
+                }
+              }
+            },
+            "clusterCount": 1,
+            "maxClusterSizeHosts": 32
+          },
+          {
+            "hostType": "i7i.metal-48xl",
+            "hosts": 3,
+            "active": 2,
+            "reserved": 1,
+            "faultTolerance": "FTT:1 RAID:5",
+            "vsanArchitecture": "vSAN ESA",
+            "limitingResource": "memoryTiB",
+            "utilizationPct": {
+              "cpu": 17.6,
+              "memory": 66.0,
+              "storage": 10.8
+            },
+            "resources": {
+              "cores": {
+                "total": 360,
+                "consumed": {
+                  "value": 36,
+                  "pct": 10.0,
+                  "workloads": 36,
+                  "sddcAppliances": 0
+                },
+                "reserved": {
+                  "value": 156,
+                  "pct": 43.33,
+                  "headroom": 54,
+                  "admissionControl": 102
+                },
+                "free": {
+                  "value": 168,
+                  "pct": 46.67
+                }
+              },
+              "memoryTiB": {
+                "total": 4.5,
+                "consumed": {
+                  "value": 1.88,
+                  "pct": 41.78,
+                  "workloads": 1.88,
+                  "sddcAppliances": 0.0
+                },
+                "reserved": {
+                  "value": 1.65,
+                  "pct": 36.67,
+                  "systemOverheads": 0.23,
+                  "admissionControl": 1.42
+                },
+                "free": {
+                  "value": 0.97,
+                  "pct": 21.56
+                }
+              },
+              "storageTiB": {
+                "total": 122.76,
+                "consumed": {
+                  "value": 7.95,
+                  "pct": 6.48,
+                  "workloads": 7.95,
+                  "sddcAppliances": 0.0
+                },
+                "reserved": {
+                  "value": 49.1,
+                  "pct": 40.0,
+                  "globalMetadata": 12.28,
+                  "operationsReserve": 5.67,
+                  "hostRebuildReserve": 40.92
+                },
+                "free": {
+                  "value": 65.71,
+                  "pct": 53.53
+                }
+              }
+            },
+            "clusterCount": 1,
+            "maxClusterSizeHosts": 32
+          },
+          {
+            "hostType": "r7i.metal-48xl",
+            "hosts": 3,
+            "active": 2,
+            "reserved": 1,
+            "faultTolerance": "external storage",
+            "vsanArchitecture": "external",
+            "limitingResource": "memoryTiB",
+            "utilizationPct": {
+              "cpu": 17.6,
+              "memory": 66.0,
+              "storage": null
+            },
+            "resources": {
+              "cores": {
+                "total": 360,
+                "consumed": {
+                  "value": 36,
+                  "pct": 10.0,
+                  "workloads": 36,
+                  "sddcAppliances": 0
+                },
+                "reserved": {
+                  "value": 156,
+                  "pct": 43.33,
+                  "headroom": 54,
+                  "admissionControl": 102
+                },
+                "free": {
+                  "value": 168,
+                  "pct": 46.67
+                }
+              },
+              "memoryTiB": {
+                "total": 4.5,
+                "consumed": {
+                  "value": 1.88,
+                  "pct": 41.78,
+                  "workloads": 1.88,
+                  "sddcAppliances": 0.0
+                },
+                "reserved": {
+                  "value": 1.65,
+                  "pct": 36.67,
+                  "systemOverheads": 0.23,
+                  "admissionControl": 1.42
+                },
+                "free": {
+                  "value": 0.97,
+                  "pct": 21.56
+                }
+              },
+              "storageTiB": {
+                "external": true,
+                "externalRawTiB": 5.86,
+                "externalCapacityTiB": 2.93,
+                "efficiencyPct": 50,
+                "note": "All workload storage is placed on external storage. externalRawTiB is the raw stored data; externalCapacityTiB is after the external storage efficiency. It is not sized into hosts."
+              }
+            },
+            "clusterCount": 1,
+            "maxClusterSizeHosts": 32
+          },
+          {
+            "hostType": "i7i.metal-24xl",
+            "hosts": 4,
+            "active": 3,
+            "reserved": 1,
+            "faultTolerance": "FTT:1 RAID:5",
+            "vsanArchitecture": "vSAN ESA",
+            "limitingResource": "memoryTiB",
+            "utilizationPct": {
+              "cpu": 23.5,
+              "memory": 87.9,
+              "storage": 16.2
+            },
+            "resources": {
+              "cores": {
+                "total": 240,
+                "consumed": {
+                  "value": 36,
+                  "pct": 15.0,
+                  "workloads": 36,
+                  "sddcAppliances": 0
+                },
+                "reserved": {
+                  "value": 87,
+                  "pct": 36.25,
+                  "headroom": 36,
+                  "admissionControl": 51
+                },
+                "free": {
+                  "value": 117,
+                  "pct": 48.75
+                }
+              },
+              "memoryTiB": {
+                "total": 3.0,
+                "consumed": {
+                  "value": 1.88,
+                  "pct": 62.67,
+                  "workloads": 1.88,
+                  "sddcAppliances": 0.0
+                },
+                "reserved": {
+                  "value": 0.86,
+                  "pct": 28.67,
+                  "systemOverheads": 0.15,
+                  "admissionControl": 0.71
+                },
+                "free": {
+                  "value": 0.26,
+                  "pct": 8.67
+                }
+              },
+              "storageTiB": {
+                "total": 81.84,
+                "consumed": {
+                  "value": 7.95,
+                  "pct": 9.71,
+                  "workloads": 7.95,
+                  "sddcAppliances": 0.0
+                },
+                "reserved": {
+                  "value": 32.74,
+                  "pct": 40.0,
+                  "globalMetadata": 8.18,
+                  "operationsReserve": 5.17,
+                  "hostRebuildReserve": 20.46
+                },
+                "free": {
+                  "value": 41.15,
+                  "pct": 50.28
+                }
+              }
+            },
+            "clusterCount": 1,
+            "maxClusterSizeHosts": 32
+          },
+          {
+            "hostType": "i7ie.metal-24xl",
+            "hosts": 4,
+            "active": 3,
+            "reserved": 1,
+            "faultTolerance": "FTT:1 RAID:5",
+            "vsanArchitecture": "vSAN ESA",
+            "limitingResource": "memoryTiB",
+            "utilizationPct": {
+              "cpu": 23.5,
+              "memory": 87.9,
+              "storage": 5.9
+            },
+            "resources": {
+              "cores": {
+                "total": 240,
+                "consumed": {
+                  "value": 36,
+                  "pct": 15.0,
+                  "workloads": 36,
+                  "sddcAppliances": 0
+                },
+                "reserved": {
+                  "value": 87,
+                  "pct": 36.25,
+                  "headroom": 36,
+                  "admissionControl": 51
+                },
+                "free": {
+                  "value": 117,
+                  "pct": 48.75
+                }
+              },
+              "memoryTiB": {
+                "total": 3.0,
+                "consumed": {
+                  "value": 1.88,
+                  "pct": 62.67,
+                  "workloads": 1.88,
+                  "sddcAppliances": 0.0
+                },
+                "reserved": {
+                  "value": 0.86,
+                  "pct": 28.67,
+                  "systemOverheads": 0.15,
+                  "admissionControl": 0.71
+                },
+                "free": {
+                  "value": 0.26,
+                  "pct": 8.67
+                }
+              },
+              "storageTiB": {
+                "total": 218.28,
+                "consumed": {
+                  "value": 7.95,
+                  "pct": 3.64,
+                  "workloads": 7.95,
+                  "sddcAppliances": 0.0
+                },
+                "reserved": {
+                  "value": 82.64,
+                  "pct": 37.86,
+                  "globalMetadata": 21.83,
+                  "operationsReserve": 6.24,
+                  "hostRebuildReserve": 54.57
+                },
+                "free": {
+                  "value": 127.69,
+                  "pct": 58.5
+                }
+              }
+            },
+            "clusterCount": 1,
+            "maxClusterSizeHosts": 32
+          },
+          {
+            "hostType": "r7i.metal-24xl",
+            "hosts": 4,
+            "active": 3,
+            "reserved": 1,
+            "faultTolerance": "external storage",
+            "vsanArchitecture": "external",
+            "limitingResource": "memoryTiB",
+            "utilizationPct": {
+              "cpu": 23.5,
+              "memory": 87.9,
+              "storage": null
+            },
+            "resources": {
+              "cores": {
+                "total": 240,
+                "consumed": {
+                  "value": 36,
+                  "pct": 15.0,
+                  "workloads": 36,
+                  "sddcAppliances": 0
+                },
+                "reserved": {
+                  "value": 87,
+                  "pct": 36.25,
+                  "headroom": 36,
+                  "admissionControl": 51
+                },
+                "free": {
+                  "value": 117,
+                  "pct": 48.75
+                }
+              },
+              "memoryTiB": {
+                "total": 3.0,
+                "consumed": {
+                  "value": 1.88,
+                  "pct": 62.67,
+                  "workloads": 1.88,
+                  "sddcAppliances": 0.0
+                },
+                "reserved": {
+                  "value": 0.86,
+                  "pct": 28.67,
+                  "systemOverheads": 0.15,
+                  "admissionControl": 0.71
+                },
+                "free": {
+                  "value": 0.26,
+                  "pct": 8.67
+                }
+              },
+              "storageTiB": {
+                "external": true,
+                "externalRawTiB": 5.86,
+                "externalCapacityTiB": 2.93,
+                "efficiencyPct": 50,
+                "note": "All workload storage is placed on external storage. externalRawTiB is the raw stored data; externalCapacityTiB is after the external storage efficiency. It is not sized into hosts."
+              }
+            },
+            "clusterCount": 1,
+            "maxClusterSizeHosts": 32
+          }
+        ],
+        "unsizeableOptions": []
+      }
+    ],
+    "solutionOptions": [
+      {
+        "hostType": "i7i.metal-48xl",
+        "totalHosts": 21,
+        "totalPhysicalCores": 2016,
+        "totalClusters": 3,
+        "totalEnvironments": 1,
+        "totalReservedHosts": 3,
+        "totalExternalRawTiB": 0.0,
+        "totalExternalTiB": 0.0,
+        "perCluster": [
+          {
+            "name": "Production",
+            "hosts": 12
+          },
+          {
+            "name": "Analytics",
+            "hosts": 6
+          },
+          {
+            "name": "Web",
+            "hosts": 3
+          }
+        ]
+      },
+      {
+        "hostType": "r7i.metal-48xl",
+        "totalHosts": 21,
+        "totalPhysicalCores": 2016,
+        "totalClusters": 3,
+        "totalEnvironments": 1,
+        "totalReservedHosts": 3,
+        "totalExternalRawTiB": 61.9,
+        "totalExternalTiB": 30.95,
+        "perCluster": [
+          {
+            "name": "Production",
+            "hosts": 12
+          },
+          {
+            "name": "Analytics",
+            "hosts": 6
+          },
+          {
+            "name": "Web",
+            "hosts": 3
+          }
+        ]
+      },
+      {
+        "hostType": "i4i.metal",
+        "totalHosts": 29,
+        "totalPhysicalCores": 1856,
+        "totalClusters": 3,
+        "totalEnvironments": 1,
+        "totalReservedHosts": 3,
+        "totalExternalRawTiB": 0.0,
+        "totalExternalTiB": 0.0,
+        "perCluster": [
+          {
+            "name": "Production",
+            "hosts": 18
+          },
+          {
+            "name": "Analytics",
+            "hosts": 8
+          },
+          {
+            "name": "Web",
+            "hosts": 3
+          }
+        ]
+      },
+      {
+        "hostType": "i7i.metal-24xl",
+        "totalHosts": 37,
+        "totalPhysicalCores": 1776,
+        "totalClusters": 3,
+        "totalEnvironments": 2,
+        "totalReservedHosts": 3,
+        "totalExternalRawTiB": 0.0,
+        "totalExternalTiB": 0.0,
+        "perCluster": [
+          {
+            "name": "Production",
+            "hosts": 23
+          },
+          {
+            "name": "Analytics",
+            "hosts": 10
+          },
+          {
+            "name": "Web",
+            "hosts": 4
+          }
+        ]
+      },
+      {
+        "hostType": "i7ie.metal-24xl",
+        "totalHosts": 37,
+        "totalPhysicalCores": 1776,
+        "totalClusters": 3,
+        "totalEnvironments": 2,
+        "totalReservedHosts": 3,
+        "totalExternalRawTiB": 0.0,
+        "totalExternalTiB": 0.0,
+        "perCluster": [
+          {
+            "name": "Production",
+            "hosts": 23
+          },
+          {
+            "name": "Analytics",
+            "hosts": 10
+          },
+          {
+            "name": "Web",
+            "hosts": 4
+          }
+        ]
+      },
+      {
+        "hostType": "r7i.metal-24xl",
+        "totalHosts": 37,
+        "totalPhysicalCores": 1776,
+        "totalClusters": 3,
+        "totalEnvironments": 2,
+        "totalReservedHosts": 3,
+        "totalExternalRawTiB": 68.72,
+        "totalExternalTiB": 34.36,
+        "perCluster": [
+          {
+            "name": "Production",
+            "hosts": 23
+          },
+          {
+            "name": "Analytics",
+            "hosts": 10
+          },
+          {
+            "name": "Web",
+            "hosts": 4
+          }
+        ]
+      }
+    ],
+    "unsizeableOptions": [],
+    "pooledComparison": {
+      "name": "Pooled (all selected clusters)",
+      "managementCluster": true,
+      "options": [
+        {
+          "hostType": "i7i.metal-48xl",
+          "hosts": 19,
+          "active": 17,
+          "reserved": 2,
+          "faultTolerance": "FTT:2 RAID:6",
+          "vsanArchitecture": "vSAN ESA",
+          "limitingResource": "memoryTiB",
+          "utilizationPct": {
+            "cpu": 16.7,
+            "memory": 95.0,
+            "storage": 14.2
+          },
+          "resources": {
+            "cores": {
+              "total": 2280,
+              "consumed": {
+                "value": 289,
+                "pct": 12.68,
+                "workloads": 237,
+                "sddcAppliances": 52
+              },
+              "reserved": {
+                "value": 546,
+                "pct": 23.95,
+                "headroom": 342,
+                "admissionControl": 204
+              },
+              "free": {
+                "value": 1445,
+                "pct": 63.38
+              }
+            },
+            "memoryTiB": {
+              "total": 28.5,
+              "consumed": {
+                "value": 23.02,
+                "pct": 80.77,
+                "workloads": 22.88,
+                "sddcAppliances": 0.14
+              },
+              "reserved": {
+                "value": 4.27,
+                "pct": 14.98,
+                "systemOverheads": 1.43,
+                "admissionControl": 2.84
+              },
+              "free": {
+                "value": 1.21,
+                "pct": 4.25
+              }
+            },
+            "storageTiB": {
+              "total": 777.48,
+              "consumed": {
+                "value": 83.94,
+                "pct": 10.8,
+                "workloads": 74.69,
+                "sddcAppliances": 9.25
+              },
+              "reserved": {
+                "value": 185.72,
+                "pct": 23.89,
+                "globalMetadata": 77.75,
+                "operationsReserve": 35.9,
+                "hostRebuildReserve": 81.84
+              },
+              "free": {
+                "value": 507.82,
+                "pct": 65.32
+              }
+            }
+          },
+          "clusterCount": 2,
+          "maxClusterSizeHosts": 16,
+          "childClusters": [
+            {
+              "name": "Pooled (all selected clusters)-a",
+              "managementCluster": true,
+              "hosts": 16,
+              "active": 15,
+              "reserved": 1,
+              "faultTolerance": "FTT:2 RAID:6",
+              "vsanArchitecture": "vSAN ESA",
+              "limitingResource": "memoryTiB",
+              "utilizationPct": {
+                "cpu": 17.7,
+                "memory": 99.3,
+                "storage": 15.1
+              },
+              "resources": {
+                "cores": {
+                  "total": 1920,
+                  "consumed": {
+                    "value": 271,
+                    "pct": 14.11,
+                    "workloads": 219,
+                    "sddcAppliances": 52
+                  },
+                  "reserved": {
+                    "value": 390,
+                    "pct": 20.31,
+                    "headroom": 288,
+                    "admissionControl": 102
+                  },
+                  "free": {
+                    "value": 1259,
+                    "pct": 65.57
+                  }
+                },
+                "memoryTiB": {
+                  "total": 24.0,
+                  "consumed": {
+                    "value": 21.23,
+                    "pct": 88.46,
+                    "workloads": 21.09,
+                    "sddcAppliances": 0.14
+                  },
+                  "reserved": {
+                    "value": 2.62,
+                    "pct": 10.92,
+                    "systemOverheads": 1.2,
+                    "admissionControl": 1.42
+                  },
+                  "free": {
+                    "value": 0.15,
+                    "pct": 0.62
+                  }
+                },
+                "storageTiB": {
+                  "total": 654.72,
+                  "consumed": {
+                    "value": 78.11,
+                    "pct": 11.93,
+                    "workloads": 68.86,
+                    "sddcAppliances": 9.25
+                  },
+                  "reserved": {
+                    "value": 136.62,
+                    "pct": 20.87,
+                    "globalMetadata": 65.47,
+                    "operationsReserve": 30.23,
+                    "hostRebuildReserve": 40.92
+                  },
+                  "free": {
+                    "value": 439.99,
+                    "pct": 67.2
+                  }
+                }
+              }
+            },
+            {
+              "name": "Pooled (all selected clusters)-b",
+              "managementCluster": false,
+              "hosts": 3,
+              "active": 2,
+              "reserved": 1,
+              "faultTolerance": "FTT:1 RAID:5",
+              "vsanArchitecture": "vSAN ESA",
+              "limitingResource": "memoryTiB",
+              "utilizationPct": {
+                "cpu": 8.8,
+                "memory": 62.8,
+                "storage": 7.9
+              },
+              "resources": {
+                "cores": {
+                  "total": 360,
+                  "consumed": {
+                    "value": 18,
+                    "pct": 5.0,
+                    "workloads": 18,
+                    "sddcAppliances": 0
+                  },
+                  "reserved": {
+                    "value": 156,
+                    "pct": 43.33,
+                    "headroom": 54,
+                    "admissionControl": 102
+                  },
+                  "free": {
+                    "value": 186,
+                    "pct": 51.67
+                  }
+                },
+                "memoryTiB": {
+                  "total": 4.5,
+                  "consumed": {
+                    "value": 1.79,
+                    "pct": 39.78,
+                    "workloads": 1.79,
+                    "sddcAppliances": 0.0
+                  },
+                  "reserved": {
+                    "value": 1.65,
+                    "pct": 36.67,
+                    "systemOverheads": 0.23,
+                    "admissionControl": 1.42
+                  },
+                  "free": {
+                    "value": 1.06,
+                    "pct": 23.56
+                  }
+                },
+                "storageTiB": {
+                  "total": 122.76,
+                  "consumed": {
+                    "value": 5.83,
+                    "pct": 4.75,
+                    "workloads": 5.83,
+                    "sddcAppliances": 0.0
+                  },
+                  "reserved": {
+                    "value": 49.1,
+                    "pct": 40.0,
+                    "globalMetadata": 12.28,
+                    "operationsReserve": 5.67,
+                    "hostRebuildReserve": 40.92
+                  },
+                  "free": {
+                    "value": 67.83,
+                    "pct": 55.25
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "hostType": "r7i.metal-48xl",
+          "hosts": 19,
+          "active": 17,
+          "reserved": 2,
+          "faultTolerance": "external storage",
+          "vsanArchitecture": "external",
+          "limitingResource": "memoryTiB",
+          "utilizationPct": {
+            "cpu": 16.7,
+            "memory": 95.0,
+            "storage": null
+          },
+          "resources": {
+            "cores": {
+              "total": 2280,
+              "consumed": {
+                "value": 289,
+                "pct": 12.68,
+                "workloads": 237,
+                "sddcAppliances": 52
+              },
+              "reserved": {
+                "value": 546,
+                "pct": 23.95,
+                "headroom": 342,
+                "admissionControl": 204
+              },
+              "free": {
+                "value": 1445,
+                "pct": 63.38
+              }
+            },
+            "memoryTiB": {
+              "total": 28.5,
+              "consumed": {
+                "value": 23.02,
+                "pct": 80.77,
+                "workloads": 22.88,
+                "sddcAppliances": 0.14
+              },
+              "reserved": {
+                "value": 4.27,
+                "pct": 14.98,
+                "systemOverheads": 1.43,
+                "admissionControl": 2.84
+              },
+              "free": {
+                "value": 1.21,
+                "pct": 4.25
+              }
+            },
+            "storageTiB": {
+              "external": true,
+              "externalRawTiB": 61.9,
+              "externalCapacityTiB": 30.95,
+              "efficiencyPct": 50,
+              "note": "All workload storage is placed on external storage. externalRawTiB is the raw stored data; externalCapacityTiB is after the external storage efficiency. It is not sized into hosts."
+            }
+          },
+          "clusterCount": 2,
+          "maxClusterSizeHosts": 16,
+          "childClusters": [
+            {
+              "name": "Pooled (all selected clusters)-a",
+              "managementCluster": true,
+              "hosts": 16,
+              "active": 15,
+              "reserved": 1,
+              "faultTolerance": "external storage",
+              "vsanArchitecture": "external",
+              "limitingResource": "memoryTiB",
+              "utilizationPct": {
+                "cpu": 17.7,
+                "memory": 99.3,
+                "storage": null
+              },
+              "resources": {
+                "cores": {
+                  "total": 1920,
+                  "consumed": {
+                    "value": 271,
+                    "pct": 14.11,
+                    "workloads": 219,
+                    "sddcAppliances": 52
+                  },
+                  "reserved": {
+                    "value": 390,
+                    "pct": 20.31,
+                    "headroom": 288,
+                    "admissionControl": 102
+                  },
+                  "free": {
+                    "value": 1259,
+                    "pct": 65.57
+                  }
+                },
+                "memoryTiB": {
+                  "total": 24.0,
+                  "consumed": {
+                    "value": 21.23,
+                    "pct": 88.46,
+                    "workloads": 21.09,
+                    "sddcAppliances": 0.14
+                  },
+                  "reserved": {
+                    "value": 2.62,
+                    "pct": 10.92,
+                    "systemOverheads": 1.2,
+                    "admissionControl": 1.42
+                  },
+                  "free": {
+                    "value": 0.15,
+                    "pct": 0.62
+                  }
+                },
+                "storageTiB": {
+                  "external": true,
+                  "externalRawTiB": 57.6,
+                  "externalCapacityTiB": 28.8,
+                  "efficiencyPct": 50,
+                  "note": "All workload storage is placed on external storage. externalRawTiB is the raw stored data; externalCapacityTiB is after the external storage efficiency. It is not sized into hosts."
+                }
+              }
+            },
+            {
+              "name": "Pooled (all selected clusters)-b",
+              "managementCluster": false,
+              "hosts": 3,
+              "active": 2,
+              "reserved": 1,
+              "faultTolerance": "external storage",
+              "vsanArchitecture": "external",
+              "limitingResource": "memoryTiB",
+              "utilizationPct": {
+                "cpu": 8.8,
+                "memory": 62.8,
+                "storage": null
+              },
+              "resources": {
+                "cores": {
+                  "total": 360,
+                  "consumed": {
+                    "value": 18,
+                    "pct": 5.0,
+                    "workloads": 18,
+                    "sddcAppliances": 0
+                  },
+                  "reserved": {
+                    "value": 156,
+                    "pct": 43.33,
+                    "headroom": 54,
+                    "admissionControl": 102
+                  },
+                  "free": {
+                    "value": 186,
+                    "pct": 51.67
+                  }
+                },
+                "memoryTiB": {
+                  "total": 4.5,
+                  "consumed": {
+                    "value": 1.79,
+                    "pct": 39.78,
+                    "workloads": 1.79,
+                    "sddcAppliances": 0.0
+                  },
+                  "reserved": {
+                    "value": 1.65,
+                    "pct": 36.67,
+                    "systemOverheads": 0.23,
+                    "admissionControl": 1.42
+                  },
+                  "free": {
+                    "value": 1.06,
+                    "pct": 23.56
+                  }
+                },
+                "storageTiB": {
+                  "external": true,
+                  "externalRawTiB": 4.3,
+                  "externalCapacityTiB": 2.15,
+                  "efficiencyPct": 50,
+                  "note": "All workload storage is placed on external storage. externalRawTiB is the raw stored data; externalCapacityTiB is after the external storage efficiency. It is not sized into hosts."
+                }
+              }
+            }
+          ]
+        },
+        {
+          "hostType": "i4i.metal",
+          "hosts": 27,
+          "active": 25,
+          "reserved": 2,
+          "faultTolerance": "FTT:2 RAID:6",
+          "vsanArchitecture": "vSAN ESA",
+          "limitingResource": "memoryTiB",
+          "utilizationPct": {
+            "cpu": 17.0,
+            "memory": 96.9,
+            "storage": 14.8
+          },
+          "resources": {
+            "cores": {
+              "total": 2160,
+              "consumed": {
+                "value": 289,
+                "pct": 13.38,
+                "workloads": 237,
+                "sddcAppliances": 52
+              },
+              "reserved": {
+                "value": 460,
+                "pct": 21.3,
+                "headroom": 324,
+                "admissionControl": 136
+              },
+              "free": {
+                "value": 1411,
+                "pct": 65.32
+              }
+            },
+            "memoryTiB": {
+              "total": 27.0,
+              "consumed": {
+                "value": 23.02,
+                "pct": 85.26,
+                "workloads": 22.88,
+                "sddcAppliances": 0.14
+              },
+              "reserved": {
+                "value": 3.25,
+                "pct": 12.04,
+                "systemOverheads": 1.35,
+                "admissionControl": 1.9
+              },
+              "free": {
+                "value": 0.73,
+                "pct": 2.7
+              }
+            },
+            "storageTiB": {
+              "total": 736.56,
+              "consumed": {
+                "value": 83.93,
+                "pct": 11.39,
+                "workloads": 74.68,
+                "sddcAppliances": 9.25
+              },
+              "reserved": {
+                "value": 168.49,
+                "pct": 22.88,
+                "globalMetadata": 73.66,
+                "operationsReserve": 40.28,
+                "hostRebuildReserve": 54.56
+              },
+              "free": {
+                "value": 484.14,
+                "pct": 65.73
+              }
+            }
+          },
+          "clusterCount": 2,
+          "maxClusterSizeHosts": 16,
+          "childClusters": [
+            {
+              "name": "Pooled (all selected clusters)-a",
+              "managementCluster": true,
+              "hosts": 16,
+              "active": 15,
+              "reserved": 1,
+              "faultTolerance": "FTT:2 RAID:6",
+              "vsanArchitecture": "vSAN ESA",
+              "limitingResource": "memoryTiB",
+              "utilizationPct": {
+                "cpu": 19.3,
+                "memory": 99.2,
+                "storage": 16.1
+              },
+              "resources": {
+                "cores": {
+                  "total": 1280,
+                  "consumed": {
+                    "value": 197,
+                    "pct": 15.39,
+                    "workloads": 145,
+                    "sddcAppliances": 52
+                  },
+                  "reserved": {
+                    "value": 260,
+                    "pct": 20.31,
+                    "headroom": 192,
+                    "admissionControl": 68
+                  },
+                  "free": {
+                    "value": 823,
+                    "pct": 64.3
+                  }
+                },
+                "memoryTiB": {
+                  "total": 16.0,
+                  "consumed": {
+                    "value": 14.14,
+                    "pct": 88.38,
+                    "workloads": 14.0,
+                    "sddcAppliances": 0.14
+                  },
+                  "reserved": {
+                    "value": 1.75,
+                    "pct": 10.94,
+                    "systemOverheads": 0.8,
+                    "admissionControl": 0.95
+                  },
+                  "free": {
+                    "value": 0.11,
+                    "pct": 0.69
+                  }
+                },
+                "storageTiB": {
+                  "total": 436.48,
+                  "consumed": {
+                    "value": 54.96,
+                    "pct": 12.59,
+                    "workloads": 45.71,
+                    "sddcAppliances": 9.25
+                  },
+                  "reserved": {
+                    "value": 94.79,
+                    "pct": 21.72,
+                    "globalMetadata": 43.65,
+                    "operationsReserve": 23.87,
+                    "hostRebuildReserve": 27.28
+                  },
+                  "free": {
+                    "value": 286.73,
+                    "pct": 65.69
+                  }
+                }
+              }
+            },
+            {
+              "name": "Pooled (all selected clusters)-b",
+              "managementCluster": false,
+              "hosts": 11,
+              "active": 10,
+              "reserved": 1,
+              "faultTolerance": "FTT:2 RAID:6",
+              "vsanArchitecture": "vSAN ESA",
+              "limitingResource": "memoryTiB",
+              "utilizationPct": {
+                "cpu": 13.5,
+                "memory": 93.5,
+                "storage": 12.8
+              },
+              "resources": {
+                "cores": {
+                  "total": 880,
+                  "consumed": {
+                    "value": 92,
+                    "pct": 10.45,
+                    "workloads": 92,
+                    "sddcAppliances": 0
+                  },
+                  "reserved": {
+                    "value": 200,
+                    "pct": 22.73,
+                    "headroom": 132,
+                    "admissionControl": 68
+                  },
+                  "free": {
+                    "value": 588,
+                    "pct": 66.82
+                  }
+                },
+                "memoryTiB": {
+                  "total": 11.0,
+                  "consumed": {
+                    "value": 8.88,
+                    "pct": 80.73,
+                    "workloads": 8.88,
+                    "sddcAppliances": 0.0
+                  },
+                  "reserved": {
+                    "value": 1.5,
+                    "pct": 13.64,
+                    "systemOverheads": 0.55,
+                    "admissionControl": 0.95
+                  },
+                  "free": {
+                    "value": 0.62,
+                    "pct": 5.64
+                  }
+                },
+                "storageTiB": {
+                  "total": 300.08,
+                  "consumed": {
+                    "value": 28.97,
+                    "pct": 9.65,
+                    "workloads": 28.97,
+                    "sddcAppliances": 0.0
+                  },
+                  "reserved": {
+                    "value": 73.7,
+                    "pct": 24.56,
+                    "globalMetadata": 30.01,
+                    "operationsReserve": 16.41,
+                    "hostRebuildReserve": 27.28
+                  },
+                  "free": {
+                    "value": 197.41,
+                    "pct": 65.79
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "hostType": "i7i.metal-24xl",
+          "hosts": 36,
+          "active": 33,
+          "reserved": 3,
+          "faultTolerance": "FTT:2 RAID:6",
+          "vsanArchitecture": "vSAN ESA",
+          "limitingResource": "memoryTiB",
+          "utilizationPct": {
+            "cpu": 20.3,
+            "memory": 98.5,
+            "storage": 16.8
+          },
+          "resources": {
+            "cores": {
+              "total": 2160,
+              "consumed": {
+                "value": 342,
+                "pct": 15.83,
+                "workloads": 238,
+                "sddcAppliances": 104
+              },
+              "reserved": {
+                "value": 477,
+                "pct": 22.08,
+                "headroom": 324,
+                "admissionControl": 153
+              },
+              "free": {
+                "value": 1341,
+                "pct": 62.08
+              }
+            },
+            "memoryTiB": {
+              "total": 27.0,
+              "consumed": {
+                "value": 23.16,
+                "pct": 85.78,
+                "workloads": 22.88,
+                "sddcAppliances": 0.28
+              },
+              "reserved": {
+                "value": 3.48,
+                "pct": 12.89,
+                "systemOverheads": 1.35,
+                "admissionControl": 2.13
+              },
+              "free": {
+                "value": 0.36,
+                "pct": 1.33
+              }
+            },
+            "storageTiB": {
+              "total": 736.56,
+              "consumed": {
+                "value": 93.18,
+                "pct": 12.65,
+                "workloads": 74.68,
+                "sddcAppliances": 18.5
+              },
+              "reserved": {
+                "value": 180.5,
+                "pct": 24.51,
+                "globalMetadata": 73.66,
+                "operationsReserve": 46.53,
+                "hostRebuildReserve": 61.38
+              },
+              "free": {
+                "value": 462.88,
+                "pct": 62.84
+              }
+            }
+          },
+          "clusterCount": 3,
+          "maxClusterSizeHosts": 16,
+          "childClusters": [
+            {
+              "name": "Pooled (all selected clusters)-a",
+              "managementCluster": true,
+              "hosts": 16,
+              "active": 15,
+              "reserved": 1,
+              "faultTolerance": "FTT:2 RAID:6",
+              "vsanArchitecture": "vSAN ESA",
+              "limitingResource": "memoryTiB",
+              "utilizationPct": {
+                "cpu": 20.9,
+                "memory": 98.8,
+                "storage": 17.1
+              },
+              "resources": {
+                "cores": {
+                  "total": 960,
+                  "consumed": {
+                    "value": 160,
+                    "pct": 16.67,
+                    "workloads": 108,
+                    "sddcAppliances": 52
+                  },
+                  "reserved": {
+                    "value": 195,
+                    "pct": 20.31,
+                    "headroom": 144,
+                    "admissionControl": 51
+                  },
+                  "free": {
+                    "value": 605,
+                    "pct": 63.02
+                  }
+                },
+                "memoryTiB": {
+                  "total": 12.0,
+                  "consumed": {
+                    "value": 10.56,
+                    "pct": 88.0,
+                    "workloads": 10.42,
+                    "sddcAppliances": 0.14
+                  },
+                  "reserved": {
+                    "value": 1.31,
+                    "pct": 10.92,
+                    "systemOverheads": 0.6,
+                    "admissionControl": 0.71
+                  },
+                  "free": {
+                    "value": 0.13,
+                    "pct": 1.08
+                  }
+                },
+                "storageTiB": {
+                  "total": 327.36,
+                  "consumed": {
+                    "value": 43.25,
+                    "pct": 13.21,
+                    "workloads": 34.0,
+                    "sddcAppliances": 9.25
+                  },
+                  "reserved": {
+                    "value": 73.88,
+                    "pct": 22.57,
+                    "globalMetadata": 32.74,
+                    "operationsReserve": 20.68,
+                    "hostRebuildReserve": 20.46
+                  },
+                  "free": {
+                    "value": 210.23,
+                    "pct": 64.22
+                  }
+                }
+              }
+            },
+            {
+              "name": "Pooled (all selected clusters)-b",
+              "managementCluster": false,
+              "hosts": 16,
+              "active": 15,
+              "reserved": 1,
+              "faultTolerance": "FTT:2 RAID:6",
+              "vsanArchitecture": "vSAN ESA",
+              "limitingResource": "memoryTiB",
+              "utilizationPct": {
+                "cpu": 14.5,
+                "memory": 99.7,
+                "storage": 13.7
+              },
+              "resources": {
+                "cores": {
+                  "total": 960,
+                  "consumed": {
+                    "value": 111,
+                    "pct": 11.56,
+                    "workloads": 111,
+                    "sddcAppliances": 0
+                  },
+                  "reserved": {
+                    "value": 195,
+                    "pct": 20.31,
+                    "headroom": 144,
+                    "admissionControl": 51
+                  },
+                  "free": {
+                    "value": 654,
+                    "pct": 68.12
+                  }
+                },
+                "memoryTiB": {
+                  "total": 12.0,
+                  "consumed": {
+                    "value": 10.66,
+                    "pct": 88.83,
+                    "workloads": 10.66,
+                    "sddcAppliances": 0.0
+                  },
+                  "reserved": {
+                    "value": 1.31,
+                    "pct": 10.92,
+                    "systemOverheads": 0.6,
+                    "admissionControl": 0.71
+                  },
+                  "free": {
+                    "value": 0.03,
+                    "pct": 0.25
+                  }
+                },
+                "storageTiB": {
+                  "total": 327.36,
+                  "consumed": {
+                    "value": 34.8,
+                    "pct": 10.63,
+                    "workloads": 34.8,
+                    "sddcAppliances": 0.0
+                  },
+                  "reserved": {
+                    "value": 73.88,
+                    "pct": 22.57,
+                    "globalMetadata": 32.74,
+                    "operationsReserve": 20.68,
+                    "hostRebuildReserve": 20.46
+                  },
+                  "free": {
+                    "value": 218.68,
+                    "pct": 66.8
+                  }
+                }
+              }
+            },
+            {
+              "name": "Pooled (all selected clusters)-c",
+              "managementCluster": true,
+              "hosts": 4,
+              "active": 3,
+              "reserved": 1,
+              "faultTolerance": "FTT:1 RAID:5",
+              "vsanArchitecture": "vSAN ESA",
+              "limitingResource": "memoryTiB",
+              "utilizationPct": {
+                "cpu": 46.4,
+                "memory": 90.7,
+                "storage": 30.8
+              },
+              "resources": {
+                "cores": {
+                  "total": 240,
+                  "consumed": {
+                    "value": 71,
+                    "pct": 29.58,
+                    "workloads": 19,
+                    "sddcAppliances": 52
+                  },
+                  "reserved": {
+                    "value": 87,
+                    "pct": 36.25,
+                    "headroom": 36,
+                    "admissionControl": 51
+                  },
+                  "free": {
+                    "value": 82,
+                    "pct": 34.17
+                  }
+                },
+                "memoryTiB": {
+                  "total": 3.0,
+                  "consumed": {
+                    "value": 1.94,
+                    "pct": 64.67,
+                    "workloads": 1.8,
+                    "sddcAppliances": 0.14
+                  },
+                  "reserved": {
+                    "value": 0.86,
+                    "pct": 28.67,
+                    "systemOverheads": 0.15,
+                    "admissionControl": 0.71
+                  },
+                  "free": {
+                    "value": 0.2,
+                    "pct": 6.67
+                  }
+                },
+                "storageTiB": {
+                  "total": 81.84,
+                  "consumed": {
+                    "value": 15.13,
+                    "pct": 18.49,
+                    "workloads": 5.88,
+                    "sddcAppliances": 9.25
+                  },
+                  "reserved": {
+                    "value": 32.74,
+                    "pct": 40.0,
+                    "globalMetadata": 8.18,
+                    "operationsReserve": 5.17,
+                    "hostRebuildReserve": 20.46
+                  },
+                  "free": {
+                    "value": 33.97,
+                    "pct": 41.51
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "hostType": "i7ie.metal-24xl",
+          "hosts": 36,
+          "active": 33,
+          "reserved": 3,
+          "faultTolerance": "FTT:2 RAID:6",
+          "vsanArchitecture": "vSAN ESA",
+          "limitingResource": "memoryTiB",
+          "utilizationPct": {
+            "cpu": 20.3,
+            "memory": 98.5,
+            "storage": 6.0
+          },
+          "resources": {
+            "cores": {
+              "total": 2160,
+              "consumed": {
+                "value": 342,
+                "pct": 15.83,
+                "workloads": 238,
+                "sddcAppliances": 104
+              },
+              "reserved": {
+                "value": 477,
+                "pct": 22.08,
+                "headroom": 324,
+                "admissionControl": 153
+              },
+              "free": {
+                "value": 1341,
+                "pct": 62.08
+              }
+            },
+            "memoryTiB": {
+              "total": 27.0,
+              "consumed": {
+                "value": 23.16,
+                "pct": 85.78,
+                "workloads": 22.88,
+                "sddcAppliances": 0.28
+              },
+              "reserved": {
+                "value": 3.48,
+                "pct": 12.89,
+                "systemOverheads": 1.35,
+                "admissionControl": 2.13
+              },
+              "free": {
+                "value": 0.36,
+                "pct": 1.33
+              }
+            },
+            "storageTiB": {
+              "total": 1964.52,
+              "consumed": {
+                "value": 93.18,
+                "pct": 4.74,
+                "workloads": 74.68,
+                "sddcAppliances": 18.5
+              },
+              "reserved": {
+                "value": 416.32,
+                "pct": 21.19,
+                "globalMetadata": 196.45,
+                "operationsReserve": 56.16,
+                "hostRebuildReserve": 163.71
+              },
+              "free": {
+                "value": 1455.02,
+                "pct": 74.06
+              }
+            }
+          },
+          "clusterCount": 3,
+          "maxClusterSizeHosts": 16,
+          "childClusters": [
+            {
+              "name": "Pooled (all selected clusters)-a",
+              "managementCluster": true,
+              "hosts": 16,
+              "active": 15,
+              "reserved": 1,
+              "faultTolerance": "FTT:2 RAID:6",
+              "vsanArchitecture": "vSAN ESA",
+              "limitingResource": "memoryTiB",
+              "utilizationPct": {
+                "cpu": 20.9,
+                "memory": 98.8,
+                "storage": 6.1
+              },
+              "resources": {
+                "cores": {
+                  "total": 960,
+                  "consumed": {
+                    "value": 160,
+                    "pct": 16.67,
+                    "workloads": 108,
+                    "sddcAppliances": 52
+                  },
+                  "reserved": {
+                    "value": 195,
+                    "pct": 20.31,
+                    "headroom": 144,
+                    "admissionControl": 51
+                  },
+                  "free": {
+                    "value": 605,
+                    "pct": 63.02
+                  }
+                },
+                "memoryTiB": {
+                  "total": 12.0,
+                  "consumed": {
+                    "value": 10.56,
+                    "pct": 88.0,
+                    "workloads": 10.42,
+                    "sddcAppliances": 0.14
+                  },
+                  "reserved": {
+                    "value": 1.31,
+                    "pct": 10.92,
+                    "systemOverheads": 0.6,
+                    "admissionControl": 0.71
+                  },
+                  "free": {
+                    "value": 0.13,
+                    "pct": 1.08
+                  }
+                },
+                "storageTiB": {
+                  "total": 873.12,
+                  "consumed": {
+                    "value": 43.25,
+                    "pct": 4.95,
+                    "workloads": 34.0,
+                    "sddcAppliances": 9.25
+                  },
+                  "reserved": {
+                    "value": 166.84,
+                    "pct": 19.11,
+                    "globalMetadata": 87.31,
+                    "operationsReserve": 24.96,
+                    "hostRebuildReserve": 54.57
+                  },
+                  "free": {
+                    "value": 663.03,
+                    "pct": 75.94
+                  }
+                }
+              }
+            },
+            {
+              "name": "Pooled (all selected clusters)-b",
+              "managementCluster": false,
+              "hosts": 16,
+              "active": 15,
+              "reserved": 1,
+              "faultTolerance": "FTT:2 RAID:6",
+              "vsanArchitecture": "vSAN ESA",
+              "limitingResource": "memoryTiB",
+              "utilizationPct": {
+                "cpu": 14.5,
+                "memory": 99.7,
+                "storage": 4.9
+              },
+              "resources": {
+                "cores": {
+                  "total": 960,
+                  "consumed": {
+                    "value": 111,
+                    "pct": 11.56,
+                    "workloads": 111,
+                    "sddcAppliances": 0
+                  },
+                  "reserved": {
+                    "value": 195,
+                    "pct": 20.31,
+                    "headroom": 144,
+                    "admissionControl": 51
+                  },
+                  "free": {
+                    "value": 654,
+                    "pct": 68.12
+                  }
+                },
+                "memoryTiB": {
+                  "total": 12.0,
+                  "consumed": {
+                    "value": 10.66,
+                    "pct": 88.83,
+                    "workloads": 10.66,
+                    "sddcAppliances": 0.0
+                  },
+                  "reserved": {
+                    "value": 1.31,
+                    "pct": 10.92,
+                    "systemOverheads": 0.6,
+                    "admissionControl": 0.71
+                  },
+                  "free": {
+                    "value": 0.03,
+                    "pct": 0.25
+                  }
+                },
+                "storageTiB": {
+                  "total": 873.12,
+                  "consumed": {
+                    "value": 34.8,
+                    "pct": 3.99,
+                    "workloads": 34.8,
+                    "sddcAppliances": 0.0
+                  },
+                  "reserved": {
+                    "value": 166.84,
+                    "pct": 19.11,
+                    "globalMetadata": 87.31,
+                    "operationsReserve": 24.96,
+                    "hostRebuildReserve": 54.57
+                  },
+                  "free": {
+                    "value": 671.48,
+                    "pct": 76.91
+                  }
+                }
+              }
+            },
+            {
+              "name": "Pooled (all selected clusters)-c",
+              "managementCluster": true,
+              "hosts": 4,
+              "active": 3,
+              "reserved": 1,
+              "faultTolerance": "FTT:1 RAID:5",
+              "vsanArchitecture": "vSAN ESA",
+              "limitingResource": "memoryTiB",
+              "utilizationPct": {
+                "cpu": 46.4,
+                "memory": 90.7,
+                "storage": 11.2
+              },
+              "resources": {
+                "cores": {
+                  "total": 240,
+                  "consumed": {
+                    "value": 71,
+                    "pct": 29.58,
+                    "workloads": 19,
+                    "sddcAppliances": 52
+                  },
+                  "reserved": {
+                    "value": 87,
+                    "pct": 36.25,
+                    "headroom": 36,
+                    "admissionControl": 51
+                  },
+                  "free": {
+                    "value": 82,
+                    "pct": 34.17
+                  }
+                },
+                "memoryTiB": {
+                  "total": 3.0,
+                  "consumed": {
+                    "value": 1.94,
+                    "pct": 64.67,
+                    "workloads": 1.8,
+                    "sddcAppliances": 0.14
+                  },
+                  "reserved": {
+                    "value": 0.86,
+                    "pct": 28.67,
+                    "systemOverheads": 0.15,
+                    "admissionControl": 0.71
+                  },
+                  "free": {
+                    "value": 0.2,
+                    "pct": 6.67
+                  }
+                },
+                "storageTiB": {
+                  "total": 218.28,
+                  "consumed": {
+                    "value": 15.13,
+                    "pct": 6.93,
+                    "workloads": 5.88,
+                    "sddcAppliances": 9.25
+                  },
+                  "reserved": {
+                    "value": 82.64,
+                    "pct": 37.86,
+                    "globalMetadata": 21.83,
+                    "operationsReserve": 6.24,
+                    "hostRebuildReserve": 54.57
+                  },
+                  "free": {
+                    "value": 120.51,
+                    "pct": 55.21
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "hostType": "r7i.metal-24xl",
+          "hosts": 36,
+          "active": 33,
+          "reserved": 3,
+          "faultTolerance": "external storage",
+          "vsanArchitecture": "external",
+          "limitingResource": "memoryTiB",
+          "utilizationPct": {
+            "cpu": 20.3,
+            "memory": 98.5,
+            "storage": null
+          },
+          "resources": {
+            "cores": {
+              "total": 2160,
+              "consumed": {
+                "value": 342,
+                "pct": 15.83,
+                "workloads": 238,
+                "sddcAppliances": 104
+              },
+              "reserved": {
+                "value": 477,
+                "pct": 22.08,
+                "headroom": 324,
+                "admissionControl": 153
+              },
+              "free": {
+                "value": 1341,
+                "pct": 62.08
+              }
+            },
+            "memoryTiB": {
+              "total": 27.0,
+              "consumed": {
+                "value": 23.16,
+                "pct": 85.78,
+                "workloads": 22.88,
+                "sddcAppliances": 0.28
+              },
+              "reserved": {
+                "value": 3.48,
+                "pct": 12.89,
+                "systemOverheads": 1.35,
+                "admissionControl": 2.13
+              },
+              "free": {
+                "value": 0.36,
+                "pct": 1.33
+              }
+            },
+            "storageTiB": {
+              "external": true,
+              "externalRawTiB": 68.72,
+              "externalCapacityTiB": 34.36,
+              "efficiencyPct": 50,
+              "note": "All workload storage is placed on external storage. externalRawTiB is the raw stored data; externalCapacityTiB is after the external storage efficiency. It is not sized into hosts."
+            }
+          },
+          "clusterCount": 3,
+          "maxClusterSizeHosts": 16,
+          "childClusters": [
+            {
+              "name": "Pooled (all selected clusters)-a",
+              "managementCluster": true,
+              "hosts": 16,
+              "active": 15,
+              "reserved": 1,
+              "faultTolerance": "external storage",
+              "vsanArchitecture": "external",
+              "limitingResource": "memoryTiB",
+              "utilizationPct": {
+                "cpu": 20.9,
+                "memory": 98.8,
+                "storage": null
+              },
+              "resources": {
+                "cores": {
+                  "total": 960,
+                  "consumed": {
+                    "value": 160,
+                    "pct": 16.67,
+                    "workloads": 108,
+                    "sddcAppliances": 52
+                  },
+                  "reserved": {
+                    "value": 195,
+                    "pct": 20.31,
+                    "headroom": 144,
+                    "admissionControl": 51
+                  },
+                  "free": {
+                    "value": 605,
+                    "pct": 63.02
+                  }
+                },
+                "memoryTiB": {
+                  "total": 12.0,
+                  "consumed": {
+                    "value": 10.56,
+                    "pct": 88.0,
+                    "workloads": 10.42,
+                    "sddcAppliances": 0.14
+                  },
+                  "reserved": {
+                    "value": 1.31,
+                    "pct": 10.92,
+                    "systemOverheads": 0.6,
+                    "admissionControl": 0.71
+                  },
+                  "free": {
+                    "value": 0.13,
+                    "pct": 1.08
+                  }
+                },
+                "storageTiB": {
+                  "external": true,
+                  "externalRawTiB": 31.9,
+                  "externalCapacityTiB": 15.95,
+                  "efficiencyPct": 50,
+                  "note": "All workload storage is placed on external storage. externalRawTiB is the raw stored data; externalCapacityTiB is after the external storage efficiency. It is not sized into hosts."
+                }
+              }
+            },
+            {
+              "name": "Pooled (all selected clusters)-b",
+              "managementCluster": false,
+              "hosts": 16,
+              "active": 15,
+              "reserved": 1,
+              "faultTolerance": "external storage",
+              "vsanArchitecture": "external",
+              "limitingResource": "memoryTiB",
+              "utilizationPct": {
+                "cpu": 14.5,
+                "memory": 99.7,
+                "storage": null
+              },
+              "resources": {
+                "cores": {
+                  "total": 960,
+                  "consumed": {
+                    "value": 111,
+                    "pct": 11.56,
+                    "workloads": 111,
+                    "sddcAppliances": 0
+                  },
+                  "reserved": {
+                    "value": 195,
+                    "pct": 20.31,
+                    "headroom": 144,
+                    "admissionControl": 51
+                  },
+                  "free": {
+                    "value": 654,
+                    "pct": 68.12
+                  }
+                },
+                "memoryTiB": {
+                  "total": 12.0,
+                  "consumed": {
+                    "value": 10.66,
+                    "pct": 88.83,
+                    "workloads": 10.66,
+                    "sddcAppliances": 0.0
+                  },
+                  "reserved": {
+                    "value": 1.31,
+                    "pct": 10.92,
+                    "systemOverheads": 0.6,
+                    "admissionControl": 0.71
+                  },
+                  "free": {
+                    "value": 0.03,
+                    "pct": 0.25
+                  }
+                },
+                "storageTiB": {
+                  "external": true,
+                  "externalRawTiB": 25.66,
+                  "externalCapacityTiB": 12.83,
+                  "efficiencyPct": 50,
+                  "note": "All workload storage is placed on external storage. externalRawTiB is the raw stored data; externalCapacityTiB is after the external storage efficiency. It is not sized into hosts."
+                }
+              }
+            },
+            {
+              "name": "Pooled (all selected clusters)-c",
+              "managementCluster": true,
+              "hosts": 4,
+              "active": 3,
+              "reserved": 1,
+              "faultTolerance": "external storage",
+              "vsanArchitecture": "external",
+              "limitingResource": "memoryTiB",
+              "utilizationPct": {
+                "cpu": 46.4,
+                "memory": 90.7,
+                "storage": null
+              },
+              "resources": {
+                "cores": {
+                  "total": 240,
+                  "consumed": {
+                    "value": 71,
+                    "pct": 29.58,
+                    "workloads": 19,
+                    "sddcAppliances": 52
+                  },
+                  "reserved": {
+                    "value": 87,
+                    "pct": 36.25,
+                    "headroom": 36,
+                    "admissionControl": 51
+                  },
+                  "free": {
+                    "value": 82,
+                    "pct": 34.17
+                  }
+                },
+                "memoryTiB": {
+                  "total": 3.0,
+                  "consumed": {
+                    "value": 1.94,
+                    "pct": 64.67,
+                    "workloads": 1.8,
+                    "sddcAppliances": 0.14
+                  },
+                  "reserved": {
+                    "value": 0.86,
+                    "pct": 28.67,
+                    "systemOverheads": 0.15,
+                    "admissionControl": 0.71
+                  },
+                  "free": {
+                    "value": 0.2,
+                    "pct": 6.67
+                  }
+                },
+                "storageTiB": {
+                  "external": true,
+                  "externalRawTiB": 11.16,
+                  "externalCapacityTiB": 5.58,
+                  "efficiencyPct": 50,
+                  "note": "All workload storage is placed on external storage. externalRawTiB is the raw stored data; externalCapacityTiB is after the external storage efficiency. It is not sized into hosts."
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

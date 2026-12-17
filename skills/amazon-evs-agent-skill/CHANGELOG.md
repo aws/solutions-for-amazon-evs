@@ -10,6 +10,25 @@ and the repo follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.2.0]
+
+### Added
+
+- Sizing: given an RVTools export, runs the bundled EVS Sizer to size the estate
+  offline and presents the solution options as a table, fewest hosts first;
+  without an inventory it does not guess a host count.
+
+### Changed
+
+- Sizing: the show-the-command step now requires the command to appear in the
+  reply before the tool call that runs it; showing it afterwards does not count.
+- SKILL.md now states that every reply about a sizing result includes the full
+  options table, including the reply to a request to drop it.
+- Sizing: tied options are presented neutrally. The agent names what differs and
+  the limiting resource, and does not call one better or cheaper without pricing.
+- The skill description now leads with sizing and instance types, and says to
+  use the skill even when the sizer is checked out in the working directory.
+
 ## [1.1.0]
 
 First release, shipping with EVS solutions v1.1.0.

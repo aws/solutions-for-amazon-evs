@@ -7,7 +7,9 @@ Ask it to deploy an environment, check readiness, or prepare a blueprint
 and plan. It gathers requirements, checks prerequisites, resolves missing
 choices, and prepares a reviewable plan. After you approve, it performs the
 planned setup and EDO launch and follows progress as its harness permits.
-It also answers factual Amazon EVS questions from official documentation.
+It also sizes a VMware estate for Amazon EVS from an RVTools export, offline,
+with the bundled EVS Sizer, and answers factual Amazon EVS questions from
+official documentation.
 
 ## What to expect
 
@@ -21,10 +23,11 @@ You can bring your own blueprint, completed prerequisites, an approved plan,
 or an existing deployment. The agent starts from that state, verifies what
 applies, and carries completed work forward. It asks only for missing choices.
 
-If you ask only for readiness or a plan, it stops at that scope. The skill
-does not calculate workload host requirements or quote final prices; host
-type and count follow your confirmed requirements. It does not replace your
-licensing contact or provide ongoing VCF administration.
+If you ask only for readiness or a plan, it stops at that scope. Given an
+RVTools export, it sizes the estate offline with the bundled EVS Sizer and
+presents all the solution options as a table, highlighting the fewest-host one;
+without an inventory it does not guess a host count. It does not quote final prices, replace your licensing contact, or
+provide ongoing VCF administration.
 
 Use a capable model. The skill is tested with Claude Sonnet 4.6 and Claude
 Haiku 5.5 or later; smaller models may skip checks or report results they
@@ -151,11 +154,19 @@ account is ready to deploy Amazon EVS". Neither creates anything.
 | `references/edo/recover.md` | Diagnosis and documented recovery |
 | `references/edo/operate.md` | Access, host changes, and teardown |
 | `references/knowledge.md` | Documentation Q&A lookup and answer formats |
+| `references/sizer/size.md` | Sizing entry point: recognize the request, run the sizer, route to the sizing references |
+| `references/sizer/intents.md` | Plain-language request to sizer flags |
+| `references/sizer/parameters.md` | Every sizer flag, its values, default, and effect |
+| `references/sizer/output.md` | Read a sizing result and present it |
+| `references/sizer/config-changes.md` | Change a sizing value that is not a flag |
+| `references/sizer/recipes.md` | Worked end-to-end sizing examples |
 
 When maintaining the skill, keep EDO facts and commands in the tool's README.
 Keep rules for every request in `SKILL.md` and EDO-wide rules in
 `references/edo/core.md`; other references contain only their task-specific
-guidance. Read only the references and README sections the current task needs.
+guidance. Keep sizer facts, flags, and config values in the sizer's own README
+and its config files, not duplicated into `references/sizer/`. Read
+only the references and README sections the current task needs.
 
 ## Learn more
 
