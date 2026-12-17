@@ -12,6 +12,34 @@ Every release is also on the
 
 ## [Unreleased]
 
+## [1.2.0]
+
+### Added
+
+- sizer: the Amazon EVS Sizer, an offline command-line tool that sizes a VMware
+  estate from an RVTools export, and its integration into the Amazon EVS agent
+  skill (sizing).
+- edo: `i7ie.metal-24xl` hosts, with vSAN on the local NVMe and cluster EVC
+  mode `INTEL_SAPPHIRERAPIDS`. Accepted by the blueprint validator and the spec
+  generator.
+- edo: BYO-VPC deployments into a VPC that already has its own egress, such as a
+  `0.0.0.0/0` route to a Transit Gateway, with no internet gateway. Set the new
+  `ExistingEgress` stack parameter to `true`: the orchestrator creates no NAT
+  gateway and, unless HCX over the internet or the jumpbox is enabled, needs no
+  public subnet. It checks the existing route before it creates the landing
+  zone. The default is unchanged.
+
+### Changed
+
+- edo: the instance-type preflight also checks `evs:GetVersions` for the ESXi
+  build the deployment will use, and stops before the EVS environment or any
+  host is created if Amazon EVS doesn't offer it for the instance type. A
+  pinned `evs.esx_version` must now be from the same VCF release as
+  `evs.vcf_version`.
+- skills: when sizing, the skill shows the sizer command before running it,
+  keeps the full options table in every reply about a sizing result, and
+  presents tied options neutrally.
+
 ## [1.1.0]
 
 Adds support for `r7i.metal-24xl` and `r7i.metal-48xl` hosts, which have no

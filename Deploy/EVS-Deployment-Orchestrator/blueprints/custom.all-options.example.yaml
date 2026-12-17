@@ -32,8 +32,9 @@
 #                                           #   Enforced by the EVS API, not locally — an invalid name fails
 #                                           #   at the aws_config stage, not at launch.
 #   instance_type: "i4i.metal"              # REQUIRED. ESXi bare-metal type: i4i.metal (128 vCPUs),
-#                                           #   i7i.metal-24xl (96 vCPUs), or i7i.metal-48xl (192 vCPUs), which
-#                                           #   use vSAN; or r7i.metal-24xl (96 vCPUs) or r7i.metal-48xl
+#                                           #   i7i.metal-24xl (96 vCPUs), i7i.metal-48xl (192 vCPUs), or
+#                                           #   i7ie.metal-24xl (96 vCPUs), which use vSAN; or
+#                                           #   r7i.metal-24xl (96 vCPUs) or r7i.metal-48xl
 #                                           #   (192 vCPUs), which have no local disks and need an FSx for
 #                                           #   NetApp ONTAP storage.principal (see storage: below).
 #   vcf_version: "9.1.0"                    # REQUIRED. "9.0.2", "9.1.0" or "9.1.1".

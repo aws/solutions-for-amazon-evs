@@ -16,6 +16,7 @@ from botocore.exceptions import ClientError
 from aws_client import AWSClient
 from ebs_volume_manager import EbsVolumeManager
 from edge_cluster_spec import EdgeClusterSpec
+import esx_build
 from evs_manager import EVSManager
 from phase2_sync import Phase2Sync
 from phase3_sync import Phase3Sync
@@ -319,8 +320,16 @@ def run_create_hosts(evs: EVSManager, config: dict, dry_run: bool, config_path: 
 
     esx_version = config.get("esxVersion")
     auto_resolved = False
+    target = config.get("vcfInstallerProductVersion") or ""
+    if esx_version and target:
+        # A pinned or saved build must be from the release the VCF Installer
+        # deploys (esx_build.check_release, the rule the preflight applies).
+        try:
+            esx_build.check_release(esx_version, target)
+        except esx_build.EsxBuildError as exc:
+            logger.error("%s", exc)
+            return 1
     if not esx_version:
-        target = config.get("vcfInstallerProductVersion") or ""
         if not target:
             logger.error(
                 "'esxVersion' and 'vcfInstallerProductVersion' are both empty in "

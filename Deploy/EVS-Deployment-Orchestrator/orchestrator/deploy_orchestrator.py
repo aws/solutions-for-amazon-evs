@@ -166,6 +166,38 @@ def _activate_phase3():
 # ============================================================================
 
 
+def _prior_generated_config(environment_name: str) -> dict:
+    """The config.json an earlier run wrote for this environment, or {}.
+
+    generate_config_json keeps its environmentId and esxVersion, and the ESXi
+    build preflight checks that esxVersion, the build phase 2 will use.
+    """
+    if not GENERATED_CONFIG_PATH.exists():
+        return {}
+    try:
+        prior = json.loads(GENERATED_CONFIG_PATH.read_text())
+    except (json.JSONDecodeError, OSError):
+        return {}
+    if not isinstance(prior, dict) or prior.get("environmentName") != environment_name:
+        return {}
+    return prior
+
+
+def _esx_build_module():
+    """evs_environment/esx_build.py, the ESXi build rule phase 2 also applies.
+
+    Loaded by path: phase 2's folder is not on sys.path until phase 2 runs.
+    """
+    import importlib.util
+    module = sys.modules.get("esx_build")
+    if module is None:
+        spec = importlib.util.spec_from_file_location("esx_build", PHASE2_SRC / "esx_build.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        sys.modules["esx_build"] = module
+    return module
+
+
 def generate_config_json(config: dict) -> Path:
     """Generate the Phase 2/3 config.json from the orchestrator YAML config.
 
@@ -225,17 +257,10 @@ def generate_config_json(config: dict) -> Path:
     # esxVersion resolution order (prevents mid-deploy build drift on resume):
     # (1) prior run's resolved value, (2) blueprint evs.esx_version pin,
     # (3) null -> phase2 auto-resolves newest build for evs.vcf_version.
-    prior_env_id, prior_esx = None, None
-    if GENERATED_CONFIG_PATH.exists():
-        try:
-            _prior = json.loads(GENERATED_CONFIG_PATH.read_text())
-            if _prior.get("environmentName") == evs["environment_name"]:
-                prior_env_id = _prior.get("environmentId")
-                prior_esx = _prior.get("esxVersion")
-                if prior_env_id:
-                    logger.info("generate_config: preserving existing environmentId %s", prior_env_id)
-        except (json.JSONDecodeError, OSError):
-            pass
+    _prior = _prior_generated_config(evs["environment_name"])
+    prior_env_id, prior_esx = _prior.get("environmentId"), _prior.get("esxVersion")
+    if prior_env_id:
+        logger.info("generate_config: preserving existing environmentId %s", prior_env_id)
     esx_version = prior_esx or evs.get("esx_version") or None
     if esx_version and not prior_esx:
         logger.info("generate_config: pinning esxVersion from blueprint: %s", esx_version)
@@ -1729,16 +1754,124 @@ def _aws_config_key_name(config: dict) -> str:
 
 
 def _aws_config_preflight(config: dict) -> None:
-    for required in ("id", "service_access_subnet_id", "service_access_route_table_id",
-                     "public_subnet_id", "cidr_prefix"):
-        if not config["vpc"].get(required):
-            raise RuntimeError(f"aws_config: vpc.{required} missing from blueprint "
+    required = ["id", "service_access_subnet_id", "service_access_route_table_id",
+                "cidr_prefix"]
+    # With existing egress the landing zone creates no NAT gateway, so the
+    # public subnet (its only placement need) is optional.
+    if not config["vpc"].get("existing_egress"):
+        required.append("public_subnet_id")
+    for key in required:
+        if not config["vpc"].get(key):
+            raise RuntimeError(f"aws_config: vpc.{key} missing from blueprint "
                                "(should be set by the bootstrap user data overlay)")
 
 
-def _build_aws_config_template(config: dict) -> dict:
-    """Render the aws_config CloudFormation template from the blueprint."""
+def _route_target(route: dict) -> str:
+    """The target ID of an EC2 route, whatever kind it is."""
+    for key in ("TransitGatewayId", "NatGatewayId", "GatewayId", "NetworkInterfaceId",
+                "VpcPeeringConnectionId", "LocalGatewayId", "CarrierGatewayId",
+                "CoreNetworkArn", "InstanceId", "EgressOnlyInternetGatewayId"):
+        if route.get(key):
+            return str(route[key])
+    return ""
+
+
+def _existing_egress_preflight(config: dict) -> None:
+    """With existing egress, the service-access route table must already route
+    0.0.0.0/0 somewhere: EVS associates every VLAN subnet with that table, and
+    the VCF appliances need it to reach the Broadcom depot. Read-only; runs
+    before the landing zone creates anything, so a missing route fails in
+    seconds rather than hours into the depot sync."""
     vpc = config["vpc"]
+    rtb_id = vpc["service_access_route_table_id"]
+    ec2 = boto3.Session(
+        profile_name=config["aws"].get("profile"),
+        region_name=config["aws"]["region"],
+    ).client("ec2")
+    tables = ec2.describe_route_tables(RouteTableIds=[rtb_id]).get("RouteTables", [])
+    routes = tables[0].get("Routes", []) if tables else []
+    default = [r for r in routes if r.get("DestinationCidrBlock") == "0.0.0.0/0"]
+    if not default:
+        raise RuntimeError(
+            f"aws_config: ExistingEgress is true, but service-access route table "
+            f"{rtb_id} has no 0.0.0.0/0 route. Add a default route to your own egress "
+            "(for example a Transit Gateway or NAT gateway), or set ExistingEgress to "
+            "false so the orchestrator creates a NAT gateway."
+        )
+    route = default[0]
+    if route.get("State") != "active":
+        raise RuntimeError(
+            f"aws_config: the 0.0.0.0/0 route in service-access route table {rtb_id} "
+            f"(target {_route_target(route) or 'unknown'}) is {route.get('State')}, not "
+            "active. Fix the route's target before deploying."
+        )
+    logger.info("aws_config: existing egress — %s routes 0.0.0.0/0 to %s; no NAT "
+                "gateway will be created", rtb_id, _route_target(route))
+
+
+def _aws_config_stack_nat_id(cfn, stack_name: str) -> str | None:
+    """The NAT gateway an existing aws_config stack owns, or None."""
+    # DescribeStackResources (plural) is what the runner role allows; filtered
+    # by logical ID it returns an empty list when the resource isn't there.
+    try:
+        resources = cfn.describe_stack_resources(
+            StackName=stack_name, LogicalResourceId="NatGateway").get("StackResources", [])
+    except cfn.exceptions.ClientError as e:
+        if _aws_error_code(e) == "ValidationError":
+            return None  # stack or resource does not exist
+        raise
+    if not resources:
+        return None
+    return resources[0].get("PhysicalResourceId") or "unknown"
+
+
+def _kept_nat_subnet(config: dict, nat_id: str) -> str:
+    """The subnet the kept NAT gateway is in, which the template must keep.
+
+    The landing zone keeps a NAT gateway it already owns even with existing
+    egress. Its subnet must not change: a new SubnetId makes CloudFormation
+    replace the gateway, cutting the running environment's egress. With
+    existing egress the blueprint may leave vpc.public_subnet_id out, so the
+    subnet is read from the gateway itself.
+    """
+    supplied = config["vpc"].get("public_subnet_id")
+    try:
+        ec2 = boto3.Session(profile_name=config["aws"].get("profile"),
+                            region_name=config["aws"]["region"]).client("ec2")
+        gateways = ec2.describe_nat_gateways(NatGatewayIds=[nat_id]).get("NatGateways", [])
+        subnet = gateways[0]["SubnetId"] if gateways else None
+    except Exception as e:  # noqa: BLE001
+        logger.warning("aws_config: could not read NAT gateway %s: %s", nat_id, e)
+        subnet = None
+    if not subnet:
+        if supplied:
+            return supplied
+        raise RuntimeError(
+            f"aws_config: this stack already has NAT gateway {nat_id}, which is kept "
+            f"with ExistingEgress, but its subnet could not be read. Set "
+            f"ExistingPublicSubnetId (vpc.public_subnet_id) to the subnet the NAT "
+            f"gateway is in, and run again."
+        )
+    if supplied and supplied != subnet:
+        logger.warning("aws_config: keeping NAT gateway %s in its subnet %s; the "
+                       "blueprint's vpc.public_subnet_id %s is not used for it "
+                       "(moving it would replace the gateway)", nat_id, subnet, supplied)
+    return subnet
+
+
+def _build_aws_config_template(config: dict, keep_nat: bool = False,
+                               nat_subnet_id: str | None = None) -> dict:
+    """Render the aws_config CloudFormation template from the blueprint.
+
+    The NAT gateway, its EIP and the service-access default route are left out
+    when vpc.existing_egress is set (the customer's route table already has a
+    default route), unless ``keep_nat`` says an existing stack already owns
+    them: dropping them from that stack would delete a NAT gateway a running
+    environment depends on. ``nat_subnet_id`` is the kept gateway's subnet
+    (see _kept_nat_subnet); without it the NAT goes in vpc.public_subnet_id.
+    """
+    vpc = config["vpc"]
+    include_nat = keep_nat or not vpc.get("existing_egress")
     prefix = vpc["cidr_prefix"]
     fqdn = config["dns"]["fqdn"].rstrip(".")
     octets = prefix.strip(".").split(".")
@@ -1822,28 +1955,6 @@ def _build_aws_config_template(config: dict) -> dict:
                 "DhcpOptionsId": {"Ref": "DhcpOptions"},
             },
         },
-        # --- NAT gateway (egress for VLAN subnets / depot sync) -------------
-        "NatEip": {
-            "Type": "AWS::EC2::EIP",
-            "Properties": {"Domain": "vpc", "Tags": named_tags("EVS-NAT-EIP")},
-        },
-        "NatGateway": {
-            "Type": "AWS::EC2::NatGateway",
-            "Properties": {
-                "AllocationId": {"Fn::GetAtt": ["NatEip", "AllocationId"]},
-                "SubnetId": vpc["public_subnet_id"],
-                "ConnectivityType": "public",
-                "Tags": named_tags("VPC-NatGW"),
-            },
-        },
-        "ServiceAccessNatRoute": {
-            "Type": "AWS::EC2::Route",
-            "Properties": {
-                "RouteTableId": vpc["service_access_route_table_id"],
-                "DestinationCidrBlock": "0.0.0.0/0",
-                "NatGatewayId": {"Ref": "NatGateway"},
-            },
-        },
         # --- EC2 key pair (private key auto-stored in SSM) ------------------
         # KeyName is DERIVED here, not read from config["evs"]["key_name"]: this
         # resource PRODUCES that value (merged back by _apply_aws_config_outputs).
@@ -1919,6 +2030,32 @@ def _build_aws_config_template(config: dict) -> dict:
             },
         },
     }
+
+    # --- NAT gateway (egress for VLAN subnets / depot sync) -----------------
+    # Skipped with existing egress: the customer's service-access route table
+    # already has a 0.0.0.0/0 route (for example to a Transit Gateway).
+    if include_nat:
+        resources["NatEip"] = {
+            "Type": "AWS::EC2::EIP",
+            "Properties": {"Domain": "vpc", "Tags": named_tags("EVS-NAT-EIP")},
+        }
+        resources["NatGateway"] = {
+            "Type": "AWS::EC2::NatGateway",
+            "Properties": {
+                "AllocationId": {"Fn::GetAtt": ["NatEip", "AllocationId"]},
+                "SubnetId": nat_subnet_id or vpc["public_subnet_id"],
+                "ConnectivityType": "public",
+                "Tags": named_tags("VPC-NatGW"),
+            },
+        }
+        resources["ServiceAccessNatRoute"] = {
+            "Type": "AWS::EC2::Route",
+            "Properties": {
+                "RouteTableId": vpc["service_access_route_table_id"],
+                "DestinationCidrBlock": "0.0.0.0/0",
+                "NatGatewayId": {"Ref": "NatGateway"},
+            },
+        }
 
     if vpc.get("public_subnet_route_table_id"):
         resources["RouteServerPropagationPublic"] = {
@@ -2098,10 +2235,11 @@ def _build_aws_config_template(config: dict) -> dict:
             "RouteServerEndpoint01Ip": {"Value": {"Fn::GetAtt": ["RouteServerEndpoint01", "EniAddress"]}},
             "RouteServerEndpoint02Ip": {"Value": {"Fn::GetAtt": ["RouteServerEndpoint02", "EniAddress"]}},
             "KeyName": {"Value": {"Ref": "EvsKeyPair"}},
-            "NatGatewayId": {"Value": {"Ref": "NatGateway"}},
             "ForwardZoneId": {"Value": {"Ref": "ForwardZone"}},
         },
     }
+    if include_nat:
+        template["Outputs"]["NatGatewayId"] = {"Value": {"Ref": "NatGateway"}}
 
     if config.get("hcx", {}).get("enabled"):
         # Only output the CFN-created EIP if we didn't use IPAM
@@ -2539,6 +2677,8 @@ def stage_aws_config(config: dict, checkpoint: Checkpoint) -> dict:
         return {"skipped": True}
 
     _aws_config_preflight(config)
+    if config["vpc"].get("existing_egress"):
+        _existing_egress_preflight(config)
 
     # --- HCX internet connectivity: provision IPAM + public /28 if needed ---
     hcx = config.get("hcx", {})
@@ -2576,9 +2716,6 @@ def stage_aws_config(config: dict, checkpoint: Checkpoint) -> dict:
 
     cfn = _aws_config_cfn(config)
     stack_name = _aws_config_stack_name(config)
-    template_body = json.dumps(_build_aws_config_template(config), separators=(",", ":"))
-    logger.info("aws_config: deploying stack %s (%d KB template)",
-                stack_name, len(template_body) // 1024)
 
     status = None
     try:
@@ -2615,6 +2752,24 @@ def stage_aws_config(config: dict, checkpoint: Checkpoint) -> dict:
         cfn.get_waiter("stack_update_complete").wait(
             StackName=stack_name, WaiterConfig={"Delay": 30, "MaxAttempts": 80})
         status = cfn.describe_stacks(StackName=stack_name)["Stacks"][0]["StackStatus"]
+
+    # A stack that already owns a NAT gateway keeps it even with existing egress:
+    # create-or-update would otherwise delete the NAT (and its default route)
+    # out from under a running environment.
+    keep_nat, nat_subnet_id = False, None
+    if config["vpc"].get("existing_egress") and status is not None:
+        nat_id = _aws_config_stack_nat_id(cfn, stack_name)
+        if nat_id:
+            keep_nat = True
+            nat_subnet_id = _kept_nat_subnet(config, nat_id)
+            logger.warning("aws_config: stack %s already has NAT gateway %s — keeping it "
+                           "in subnet %s despite ExistingEgress (removing it would cut "
+                           "this environment's egress)", stack_name, nat_id, nat_subnet_id)
+    template_body = json.dumps(
+        _build_aws_config_template(config, keep_nat=keep_nat, nat_subnet_id=nat_subnet_id),
+        separators=(",", ":"))
+    logger.info("aws_config: deploying stack %s (%d KB template)",
+                stack_name, len(template_body) // 1024)
 
     if status is None:
         # NOTE: no stack-level Tags — CloudFormation propagates them to every
@@ -2815,10 +2970,23 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
             "Omit entirely for non-bootstrap (Phase 1 Terraform) runs."
         ),
     )
+    parser.add_argument(
+        "--existing-egress",
+        default=None,
+        choices=["true", "false"],
+        help=(
+            "BYO-VPC only. 'true' when the service-access route table already "
+            "has a 0.0.0.0/0 route to the customer's own egress (Transit "
+            "Gateway, NAT, firewall): the aws_config stage then creates no NAT "
+            "gateway and needs no public subnet. Passed by the bootstrap CFN "
+            "user data from its ExistingEgress parameter."
+        ),
+    )
     return parser.parse_args(argv)
 
 
-def _normalize_config(config: dict, vpc_create: bool | None = None) -> None:
+def _normalize_config(config: dict, vpc_create: bool | None = None,
+                      existing_egress: bool = False) -> None:
     """Derive/rename fields so the rest of the orchestrator sees one stable
     internal schema regardless of the customer-facing blueprint. Mutates config
     in place; must run immediately after load, before anything reads these.
@@ -2835,6 +3003,9 @@ def _normalize_config(config: dict, vpc_create: bool | None = None) -> None:
       and gets key_name/security_group_id/route_server_*_ip as OUTPUTS, whereas
       Terraform/manual needs them pre-supplied. _validate_config and
       stage_aws_config both key off _bootstrap_mode, not vpc.create alone.
+    - vpc.existing_egress: from the --existing-egress flag. Set only when true,
+      so the normalized config (and its checkpoint hash) of every deployment
+      that doesn't use it is unchanged and a --resume keeps its checkpoint.
     - evs.vcf_version <-> vcf_installer_product_version: keep both populated
       (internal code still keys on the old name).
     - phase3.target_version: derived from evs.vcf_version (e.g. "9.0.2.0" -> "9.0.2").
@@ -2848,6 +3019,8 @@ def _normalize_config(config: dict, vpc_create: bool | None = None) -> None:
 
     vpc = config.setdefault("vpc", {})
     vpc["create"] = bool(vpc_create)
+    if existing_egress:
+        vpc["existing_egress"] = True
 
     evs = config.setdefault("evs", {})
     # Normalize vcf_version to the full 4-part form the VCF installer
@@ -2903,7 +3076,8 @@ def _validate_config(config: dict):
     In bootstrap mode (--vpc-create passed at all) the SG, key pair, and route
     server IPs are OUTPUTS of the aws_config stage, so they're validated after
     it runs; this mode instead requires vpc.public_subnet_id (for the NAT
-    gateway). Includes bootstrap-BYO, which still builds the landing zone inside
+    gateway), unless vpc.existing_egress says the customer's route table
+    already provides egress. Includes bootstrap-BYO, which still builds the landing zone inside
     the existing VPC. Only true non-bootstrap (Phase 1 Terraform / manual) mode
     has no aws_config stage and needs those fields pre-supplied in the blueprint.
     """
@@ -2934,10 +3108,11 @@ def _validate_config(config: dict):
         # parameter — not required in the blueprint (but still validated if present)
     ]
     if bootstrap_mode:
-        required_paths.extend([
-            ("vpc.public_subnet_id", config.get("vpc", {}).get("public_subnet_id")),
-            ("aws.bootstrap_stack_name", config.get("aws", {}).get("bootstrap_stack_name")),
-        ])
+        if not config.get("vpc", {}).get("existing_egress"):
+            required_paths.append(
+                ("vpc.public_subnet_id", config.get("vpc", {}).get("public_subnet_id")))
+        required_paths.append(
+            ("aws.bootstrap_stack_name", config.get("aws", {}).get("bootstrap_stack_name")))
     else:
         # Non-bootstrap (Phase 1 Terraform) mode: vpc.id, key_name, and the
         # security group / route server IPs are all customer/Terraform-
@@ -3003,13 +3178,23 @@ def _validate_config(config: dict):
     # evs.esx_version: optional pin for the exact ESXi build; if omitted, phase2
     # auto-resolves the newest for evs.vcf_version's major.minor. Format-check
     # only here -- whether the build is offered for the chosen instance_type is
-    # checked live against the get-versions catalog in phase2 (needs credentials).
+    # checked live against the get-versions catalog in _esx_build_preflight
+    # (needs credentials).
     esx_version = evs.get("esx_version", "").strip() if evs.get("esx_version") else ""
     if esx_version and not esx_version.startswith("ESXi-"):
         errors.append(
             f"evs.esx_version must be a full ESXi build string starting with "
             f"'ESXi-' (e.g. 'ESXi-9.1.0.0100.25433460'), got: '{esx_version}'"
         )
+    elif esx_version:
+        # The release check needs no credentials, so it runs here too.
+        target = str(evs.get("vcf_installer_product_version") or vcf_version or "").strip()
+        esx_build = _esx_build_module()
+        try:
+            if target:
+                esx_build.check_release(esx_version, target)
+        except esx_build.EsxBuildError as exc:
+            errors.append(f"evs.esx_version: {exc}")
 
     # evs.terms_accepted: must be True (not just present)
     if evs.get("terms_accepted") is not True:
@@ -3224,6 +3409,26 @@ def _validate_config(config: dict):
                     errors.append(f"hcx.public_cidr must be a PUBLIC /28 CIDR (not RFC 1918 private), got: '{hcx_cidr}'")
         # else: no public_cidr provided → will be auto-provisioned via IPAM in stage_aws_config
 
+    # Existing egress (no orchestrator NAT gateway): BYO-VPC under the bootstrap
+    # only, and without a public subnet nothing that needs one can be enabled.
+    if vpc.get("existing_egress"):
+        if not bootstrap_mode or vpc.get("create"):
+            errors.append(
+                "existing egress (ExistingEgress=true) applies only to a BYO-VPC "
+                "bootstrap deployment (ExistingVpcId set); a VPC the stack creates "
+                "always gets the orchestrator's NAT gateway")
+        if not vpc.get("public_subnet_id"):
+            needs_public = [name for name, on in (
+                ("hcx", (config.get("hcx") or {}).get("enabled") is True),
+                ("jumpbox", (config.get("jumpbox") or {}).get("enabled") is True),
+            ) if on]
+            if needs_public:
+                errors.append(
+                    f"{' and '.join(needs_public)} need(s) a public subnet with an "
+                    "internet gateway, but ExistingEgress is true and no "
+                    "ExistingPublicSubnetId was given. Provide one, or disable "
+                    f"{' and '.join(needs_public)}")
+
     # storage.principal.type: vsan, or fsxn (FSx for NetApp ONTAP) with an fsxn
     # block holding volume_id (BYO-FSxN) or every creation field. Static checks only; the instance
     # type's real disks are checked against EC2 in _principal_storage_preflight.
@@ -3379,7 +3584,66 @@ def _vcpu_quota_preflight(config: dict) -> None:
     )
 
 
-def _instance_type_preflight(config: dict) -> None:
+def _phase2_pending(config: dict, start_from: str | None, resume: bool) -> bool:
+    """True if this run will run phase2_deploy, which creates the hosts.
+
+    The same rule as the stage loop in main(), which skips a stage when either
+    flag says so, so the two can be combined: a --start-from after
+    phase2_deploy skips it, and so does a --resume whose checkpoint for this
+    config records it as completed.
+    """
+    start_idx = STAGE_IDS.index(start_from) if start_from else 0
+    if start_idx > STAGE_IDS.index("phase2_deploy"):
+        return False
+    if resume:
+        checkpoint_path = Path(config.get("checkpoint_path", "./orchestrator_state.json"))
+        if checkpoint_path.exists():
+            config_hash = hashlib.sha256(json.dumps(config, sort_keys=True).encode()).hexdigest()
+            return not Checkpoint(checkpoint_path, config_hash).is_completed("phase2_deploy")
+    return True
+
+
+_FAILED_HOST_STATES = {"FAILED", "CREATE_FAILED"}  # what stage_phase2_deploy replaces
+
+
+def _hosts_to_create(evs, config: dict) -> bool:
+    """Whether phase 2 may still create (or replace) a host, so needs an ESXi build.
+
+    An earlier run saved the environment ID in config.json. If every host the
+    blueprint lists (hostnames.esxi, which generate_config_json turns into the
+    hosts phase 2 expects) exists and none is in a state stage_phase2_deploy
+    replaces, phase 2 creates no host: a later step (EBS, VLAN association) is
+    what is left. In every other case, including a failed lookup, assume hosts
+    are needed.
+    """
+    prior = _prior_generated_config(config.get("evs", {}).get("environment_name"))
+    env_id = prior.get("environmentId")
+    expected = list((config.get("hostnames") or {}).get("esxi") or [])
+    if not env_id or not expected:
+        return True
+    try:
+        hosts, token = [], None
+        while True:
+            kwargs = {"environmentId": env_id, **({"nextToken": token} if token else {})}
+            page = evs.list_environment_hosts(**kwargs)
+            hosts += page.get("environmentHosts", [])
+            token = page.get("nextToken")
+            if not token:
+                break
+    except Exception as e:  # noqa: BLE001
+        logger.warning("ESXi build preflight: could not list the hosts of %s (%s); "
+                       "checking the build", env_id, e)
+        return True
+    usable = {h.get("hostName") for h in hosts
+              if (h.get("hostState") or "").upper() not in _FAILED_HOST_STATES}
+    if all(name in usable for name in expected):
+        logger.info("ESXi build preflight skipped: all %d host(s) of %s exist, so "
+                    "phase 2 creates none", len(expected), env_id)
+        return False
+    return True
+
+
+def _instance_type_preflight(config: dict, check_esx_build: bool = True) -> None:
     """Fail fast if evs.instance_type is not one Amazon EVS actually supports.
 
     Authoritative check against the live ``evs:GetVersions`` catalog (the union
@@ -3394,6 +3658,9 @@ def _instance_type_preflight(config: dict) -> None:
     guaranteed-to-fail bring-up run for hours. The one exception is a missing
     ``evs:GetVersions`` permission, which is a runner-role gap, not a bad
     blueprint — that degrades to a warning so it never blocks a valid deploy.
+
+    ``check_esx_build`` adds the ESXi build check (``_esx_build_preflight``).
+    The caller turns it off once phase 2 has created the hosts.
     """
     instance_type = config.get("evs", {}).get("instance_type")
     if not instance_type:
@@ -3435,11 +3702,67 @@ def _instance_type_preflight(config: dict) -> None:
             f"{sorted(supported)}. Correct the blueprint and relaunch."
         )
 
+    if check_esx_build and _hosts_to_create(evs, config):
+        _esx_build_preflight(config, resp, region)
+
     logger.info(
         "instance_type preflight OK: '%s' is supported by Amazon EVS in %s",
         instance_type, region,
     )
 
+
+def _esx_build_preflight(config: dict, versions: dict, region: str) -> None:
+    """Fail fast unless phase 2 will get a usable ESXi build for this deploy.
+
+    ``vcfVersions`` has no VCF 9.x version numbers to pair with, so the pairing
+    comes from ``instanceTypeEsxVersions``. It checks the values phase 2 uses:
+    the VCF Installer version (``vcf_installer_product_version``, which
+    defaults to ``vcf_version``), and the build generate_config_json will
+    write, which is the esxVersion an earlier run saved for this environment,
+    else ``evs.esx_version``. ``esx_build.select_build`` applies the rule, the
+    same one ``EVSManager.get_latest_esx_version`` applies in phase 2: VCF
+    X.Y.Z needs an offered ESXi X.Y.Z build. Checking it here moves the
+    failure from phase 2 host creation to the first seconds of the deploy, and
+    names the versions EVS does offer for the type.
+    """
+    evs = config.get("evs", {})
+    instance_type = evs.get("instance_type")
+    target = str(evs.get("vcf_installer_product_version") or evs.get("vcf_version") or "").strip()
+    saved = str(_prior_generated_config(evs.get("environment_name")).get("esxVersion") or "").strip()
+    pinned = saved or str(evs.get("esx_version") or "").strip()
+    if not target:
+        return  # required-key check already covered this
+    source = (f"The esxVersion saved in {GENERATED_CONFIG_PATH} by an earlier run" if saved
+              else "evs.esx_version")
+
+    builds: list[str] = []
+    for entry in versions.get("instanceTypeEsxVersions", []) or []:
+        if entry.get("instanceType") == instance_type:
+            builds = [b for b in entry.get("esxVersions", []) or [] if isinstance(b, str)]
+            break
+
+    esx_build = _esx_build_module()
+    if pinned and pinned not in builds:
+        raise ValueError(
+            f"{source} '{pinned}' is not offered for '{instance_type}' "
+            f"in {region}. Builds offered (from evs:GetVersions): {builds}. "
+            f"Correct the blueprint, or remove esx_version to pick the newest "
+            f"build for evs.vcf_version."
+        )
+    try:
+        esx_build.select_build(builds, target, pinned or None)
+    except esx_build.EsxBuildError as exc:
+        if pinned:
+            raise ValueError(f"{source}: {exc}") from None
+        major_minor_patch = ".".join(target.split(".")[:3])
+        offered = esx_build.offered_releases(builds)
+        raise ValueError(
+            f"Amazon EVS offers no ESXi {major_minor_patch} build for "
+            f"'{instance_type}' in {region}, so VCF {target} cannot be deployed "
+            f"on it. VCF versions with a build for this type (from evs:GetVersions): "
+            f"{offered or 'none'}. Change evs.vcf_version or evs.instance_type and "
+            f"relaunch."
+        ) from None
 
 def _principal_storage_preflight(config: dict) -> None:
     """Check storage.principal against the instance type's real local storage.
@@ -4265,7 +4588,8 @@ def main():
     args = parse_args()
     config = yaml.safe_load(Path(args.config).read_text())
     vpc_create = {"true": True, "false": False, None: None}[args.vpc_create]
-    _normalize_config(config, vpc_create=vpc_create)
+    _normalize_config(config, vpc_create=vpc_create,
+                      existing_egress=args.existing_egress == "true")
 
     if args.destroy and args.dry_run:
         # run_destroy() performs REAL, irreversible deletions with no preview mode
@@ -4296,29 +4620,17 @@ def main():
             logger.info("Blueprint works with EVS Deployment Orchestrator %s%s", required,
                         "" if declared else " (no requires field, so written for v1.0.0)")
             _validate_config(config)
+            # Checks that only matter while phase 2 still has to create hosts.
+            # Once hosts exist, the vCPU check would double-count them, and an
+            # ESXi build EVS has since withdrawn must not block a resume.
+            phase2_pending = _phase2_pending(config, args.start_from, args.resume)
             # Authoritative instance-type check against live evs:GetVersions.
-            # Runs unconditionally (even on --resume): it's a seconds-long
-            # read-only call, and a wrong instance_type is fatal in every mode.
-            _instance_type_preflight(config)
+            # The type check runs in every mode (even on --resume): it's a
+            # seconds-long read-only call, and a wrong instance_type is fatal.
+            _instance_type_preflight(config, check_esx_build=phase2_pending)
             _principal_storage_preflight(config)
-            # Skip vCPU preflight when resuming from a stage after phase2_deploy
-            # (hosts already exist and are billing — the check would double-count them).
-            phase2_idx = STAGE_IDS.index("phase2_deploy")
-            start_idx = STAGE_IDS.index(args.start_from) if args.start_from else 0
-            if start_idx <= phase2_idx and not args.resume:
+            if phase2_pending:
                 _vcpu_quota_preflight(config)
-            elif args.resume:
-                # Only run preflight if phase2 hasn't completed yet
-                checkpoint_path = Path(config.get("checkpoint_path", "./orchestrator_state.json"))
-                if checkpoint_path.exists():
-                    config_hash = hashlib.sha256(
-                        json.dumps(config, sort_keys=True).encode()
-                    ).hexdigest()
-                    cp = Checkpoint(checkpoint_path, config_hash)
-                    if not cp.is_completed("phase2_deploy"):
-                        _vcpu_quota_preflight(config)
-                else:
-                    _vcpu_quota_preflight(config)
             else:
                 logger.info("vCPU preflight skipped (resuming from after phase2_deploy)")
         except (ValueError, RuntimeError) as e:

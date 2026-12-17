@@ -35,8 +35,10 @@ command**.
 
 > **Already have a VPC?** You can deploy into your existing VPC
 > as long as it has an internet gateway and you provide 3 subnets (public,
-> service-access, and runner) in the same AZ. See the [BYO-VPC](#byo-vpc)
-> section for the exact requirements and setup commands.
+> service-access, and runner) in the same AZ. If your VPC already has its own
+> egress (for example a Transit Gateway) and no internet gateway, set
+> `ExistingEgress` to `true` instead. See the [BYO-VPC](#byo-vpc) section for the
+> exact requirements and setup commands.
 
 ## Prerequisites
 
@@ -56,7 +58,7 @@ Before you start, make sure you have:
    [KB 395322](https://knowledge.broadcom.com/external/article/395322)).
    Starting with VCF 9.1, the depot uses an activation code instead of a
    download token ([KB 443647](https://knowledge.broadcom.com/external/article/443647)).
-3. **VCF SDDC Manager OVA** — download from the [Broadcom Support Portal](https://support.broadcom.com) under your VCF entitlement (e.g. `VCF-SDDC-Manager-Appliance-9.1.0.0.xxxxx.ova`). Supported VCF versions: **9.0.2** and **9.1.0** — the OVA version must match `evs.vcf_version` in your blueprint.
+3. **VCF SDDC Manager OVA** — download from the [Broadcom Support Portal](https://support.broadcom.com) under your VCF entitlement (e.g. `VCF-SDDC-Manager-Appliance-9.1.0.0.xxxxx.ova`). Supported VCF versions: **9.0.2**, **9.1.0** and **9.1.1** — the OVA version must match `evs.vcf_version` in your blueprint.
 4. **VMware ovftool** (Linux zip) — download from the [Broadcom Support Portal](https://support.broadcom.com) (e.g. `VMware-ovftool-4.6.3-xxxxx-lin.x86_64.zip`).
 5. A machine with the **OVA and ovftool downloaded locally**, to upload them in
    step 4. If you follow the CLI commands rather than the console, you'll also
@@ -172,7 +174,7 @@ At a minimum, uncomment and set every field marked `REQUIRED`:
 
 - `dns.fqdn` — any private domain name you choose (e.g. `"vcf.mycompany.internal"`)
 - `evs.environment_name` — display name for this environment (letters, digits, hyphens, underscores only)
-- `evs.instance_type` — `i4i.metal` (128 vCPUs), `i7i.metal-24xl` (96 vCPUs), or `i7i.metal-48xl` (192 vCPUs), which use vSAN; or `r7i.metal-24xl` (96 vCPUs) or `r7i.metal-48xl` (192 vCPUs), which have no local disks and also need `storage.principal.type: fsxn` (see [Principal storage](#principal-storage-vsan-or-fsx-for-netapp-ontap))
+- `evs.instance_type` — `i4i.metal` (128 vCPUs), `i7i.metal-24xl` (96 vCPUs), `i7i.metal-48xl` (192 vCPUs), or `i7ie.metal-24xl` (96 vCPUs), which use vSAN; or `r7i.metal-24xl` (96 vCPUs) or `r7i.metal-48xl` (192 vCPUs), which have no local disks and also need `storage.principal.type: fsxn` (see [Principal storage](#principal-storage-vsan-or-fsx-for-netapp-ontap))
 - `evs.vcf_version` — `"9.0.2"`, `"9.1.0"` or `"9.1.1"`
 - `evs.terms_accepted` and `evs.simple_deployment`
 - `hostnames.esxi` (the host list), plus `hostnames.vcenter`, `hostnames.nsx`, and `hostnames.sddc_manager`
@@ -205,15 +207,15 @@ Supported types change over time: check the Amazon EVS User Guide page
 and run `aws evs get-versions --region $REGION`. All hosts in a cluster use
 the same type. Published specs (from the
 [EC2 storage optimized specifications](https://docs.aws.amazon.com/ec2/latest/instancetypes/so.html),
-read 2026-10-16):
+read 2026-10-16; `i7ie.metal-24xl` read 2026-11-29):
 
-| Spec | `i4i.metal` | `i7i.metal-24xl` | `i7i.metal-48xl` |
-|---|---|---|---|
-| vCPU | 128 | 96 | 192 |
-| Physical cores | 64 | 48 | 96 |
-| Memory (GiB) | 1,024 | 768 | 1,536 |
-| Instance store (raw vSAN capacity) | 8 x 3,750 GB NVMe | 6 x 3,750 GB NVMe | 12 x 3,750 GB NVMe |
-| Cluster EVC mode | not set | `INTEL_SAPPHIRERAPIDS` | `INTEL_SAPPHIRERAPIDS` |
+| Spec | `i4i.metal` | `i7i.metal-24xl` | `i7i.metal-48xl` | `i7ie.metal-24xl` |
+|---|---|---|---|---|
+| vCPU | 128 | 96 | 192 | 96 |
+| Physical cores | 64 | 48 | 96 | 48 |
+| Memory (GiB) | 1,024 | 768 | 1,536 | 768 |
+| Instance store (raw vSAN capacity) | 8 x 3,750 GB NVMe | 6 x 3,750 GB NVMe | 12 x 3,750 GB NVMe | 8 x 7,500 GB NVMe |
+| Cluster EVC mode | not set | `INTEL_SAPPHIRERAPIDS` | `INTEL_SAPPHIRERAPIDS` | `INTEL_SAPPHIRERAPIDS` |
 
 What the choice affects:
 
@@ -258,6 +260,11 @@ aws ec2 describe-instance-type-offerings --region $REGION `
   --query 'InstanceTypeOfferings[].Location' --output text
 ```
 
+Newer types, such as `i7ie.metal-24xl`, are offered in fewer Regions and AZs.
+If the AZ you launch into doesn't offer the type, the stack fails while the
+runner boots, before any bare-metal host is created. Relaunch in an AZ from
+the list above.
+
 An offered type can still be short of capacity when the hosts are created
 (`InsufficientInstanceCapacity`).
 
@@ -267,8 +274,9 @@ If you leave `evs.esx_version` out, the orchestrator picks the newest ESXi
 build for the same VCF release (major.minor.patch) as `vcf_version`. For
 `vcf_version: "9.1.0"` it picks an ESXi 9.1.0 build even when EVS also offers
 9.1.1, because the VCF Installer rejects hosts from a different release. If EVS
-offers no build for that release, the deployment stops when it creates the
-hosts and lists the available builds. To see the build it will pick:
+offers no build for that release on your instance type, or `evs.esx_version`
+names a build EVS doesn't offer, the deployment stops in its first seconds,
+before the EVS environment or any host is created, and lists the versions that are offered. To see the build it will pick:
 
 **Bash (Linux/macOS):**
 ```bash
@@ -296,7 +304,12 @@ $VCF_VERSION = "9.1.0"
 
 If the output is empty, EVS offers no build for that release on this instance
 type in this Region; pick another type, Region, or VCF version. To use a
-specific build instead, set `evs.esx_version` to it.
+specific build instead, set `evs.esx_version` to it. The pinned build must be
+from the same VCF release as `vcf_version` (an ESXi 9.1.0 build for VCF 9.1.0);
+blueprint validation (and `tools/validate_blueprints.py`) rejects a build from
+another release. When the orchestrator re-runs on the same runner, for example
+with `--resume`, it keeps the build the earlier run chose for the same
+`evs.environment_name`, and checks that one.
 
 #### Check the blueprint
 
@@ -498,6 +511,7 @@ The template is larger than the 51,200 bytes CloudFormation accepts inline
 | `KeyPairName` | (auto-created) | Optional. An existing EC2 key pair, used for **both** SSH to the runner and RDP to the Windows jumpbox (if enabled). If omitted, the stack auto-creates one named `<stack-name>-runner-key` and stores its private key in SSM Parameter Store. **If you supply your own, keep the `.pem` — AWS never has the private key for a key pair you created, so it is not retrievable from SSM and you need it to decrypt the jumpbox's Windows password.** |
 | `RunnerInstanceType` | `t3.large` | Size of the **runner** — a small EC2 instance the stack automatically launches **in your account** to drive the deployment. Defaults to `t3.large` (billed to your account); you don't manage it, and teardown removes it. |
 | `ExistingVpcId` + 4 subnet/route-table params | (none) | BYO-VPC — see section below |
+| `ExistingEgress` | `false` | BYO-VPC only. `true` if the service-access route table already routes `0.0.0.0/0` to your own egress (for example a Transit Gateway): no NAT gateway or internet gateway is needed, and no public subnet unless HCX over the internet or the jumpbox is enabled. See [BYO-VPC](#byo-vpc) |
 
 **CLI example:**
 
@@ -713,7 +727,8 @@ To resume, use the stack's **`ResumeCommand`** output — it already has the rig
 paths and flags for your stack. It continues from the first incomplete stage;
 completed stages are checkpointed and skipped. To redo a stage that's already
 checkpointed, swap `--resume` for `--start-from <stage-id>` (`--help` lists the
-stage IDs).
+stage IDs). The two flags can be combined: `--resume --start-from <stage-id>`
+skips every stage before `<stage-id>`, and every checkpointed stage after it.
 
 ### Get onto the runner yourself (optional)
 
@@ -1337,6 +1352,42 @@ Write-Host "ExistingPublicSubnetId:            $PUBLIC_SUBNET"
 Set `CidrPrefix` to match your VPC's range (e.g. `10.30.` for `10.30.0.0/16`).
 This prefix is used for EVS VLAN subnets — a separate address space from the
 subnets you just created.
+
+### Variant: your VPC already has egress (Transit Gateway, no internet gateway)
+
+If your VPC reaches the internet through your own egress, for example a
+`0.0.0.0/0` route to a Transit Gateway in front of a central egress VPC, set
+**`ExistingEgress` to `true`** at stack launch. The orchestrator then creates no
+NAT gateway, no NAT Elastic IP, and no default route, and your VPC needs no
+internet gateway or public subnet.
+
+What changes from the steps above:
+
+- Skip step 2 (internet gateway) and the public subnet in step 3.
+- In step 4, skip the public route table: route the runner subnet to your
+  egress instead, and give the service-access route table its `0.0.0.0/0`
+  route yourself rather than leaving it empty.
+- The **service-access route table must already have a `0.0.0.0/0` route** to
+  your egress, and the route must be active. EVS associates every VLAN subnet
+  with this table, and the VCF appliances use it to download from the Broadcom
+  depot. The orchestrator checks the route before it creates the landing zone and stops
+  with an error if it is missing or a blackhole.
+- The runner subnet still needs outbound internet access, which your egress
+  route can provide.
+- Leave `ExistingPublicSubnetId` empty, unless you enable HCX over the internet
+  or the Windows jumpbox: both use a public IP, so they still need a public
+  subnet with an internet gateway route. The orchestrator rejects them without
+  one.
+- `ExistingEgress=true` is only valid with `ExistingVpcId`. A VPC the stack
+  creates always gets the orchestrator's NAT gateway.
+- For the quota check, pass `--byo-vpc --existing-egress` to `check-quotas.py`;
+  it then needs no NAT gateway or Elastic IP.
+
+A stack launched before you set `ExistingEgress` that already has the
+orchestrator's NAT gateway keeps it on later re-runs, so turning the flag on
+never removes egress from a running environment. The gateway stays in the
+subnet it was created in: you can leave `ExistingPublicSubnetId` empty on the
+re-run, and a different subnet there is not used for it.
 
 ## SSH access setup (runner only)
 

@@ -113,6 +113,7 @@ class SddcSpecBuilder:
     _EVC_MODE_BY_INSTANCE_TYPE = {
         "i7i.metal-24xl":  "INTEL_SAPPHIRERAPIDS",
         "i7i.metal-48xl":  "INTEL_SAPPHIRERAPIDS",
+        "i7ie.metal-24xl": "INTEL_SAPPHIRERAPIDS",
         "r7i.metal-24xl":  "INTEL_SAPPHIRERAPIDS",
         "r7i.metal-48xl":  "INTEL_SAPPHIRERAPIDS",
     }

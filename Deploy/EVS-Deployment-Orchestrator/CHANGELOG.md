@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0]
+
+### Added
+
+- `i7ie.metal-24xl` hosts: vSAN on the local NVMe, cluster EVC mode `INTEL_SAPPHIRERAPIDS` (the same CPU as `i7i`). Accepted by the blueprint validator and the spec generator
+- `ExistingEgress` stack parameter (BYO-VPC only, default `false`) and the matching `--existing-egress` orchestrator flag. With `true`, the landing zone skips the NAT gateway, its Elastic IP and the service-access default route, and `ExistingPublicSubnetId` becomes optional. Before it creates the landing zone, the orchestrator checks that the service-access route table has an active `0.0.0.0/0` route. HCX over the internet and the Windows jumpbox still need a public subnet and are rejected without one. A landing-zone stack that already has a NAT gateway keeps it, in the subnet it was created in, so a re-run never removes egress from a running environment; `ExistingPublicSubnetId` can be left empty on that re-run. `check-quotas.py --byo-vpc --existing-egress` needs no NAT gateway or Elastic IP
+
+### Changed
+
+- The instance-type preflight also checks `evs:GetVersions` for the ESXi build phase 2 will use (the newest build for the VCF Installer version, a pinned `evs.esx_version`, or the build an earlier run for the same environment chose), and stops before the EVS environment or any host is created if EVS doesn't offer it, listing what EVS does offer for the type. It skips this check when phase 2 will not run (`--start-from` after it, or `--resume` after it completed) or every host already exists, so a resume is never blocked by a build EVS has since withdrawn. Before, this failed in phase 2, when the hosts were created
+- `evs.esx_version` must be from the same VCF release as `evs.vcf_version`: blueprint validation, the preflight and phase 2 now reject a build from another release, which the VCF Installer would reject at bringup
+
 ## [1.1.0]
 
 ### Added

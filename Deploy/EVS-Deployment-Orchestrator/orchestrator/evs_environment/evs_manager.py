@@ -6,6 +6,7 @@
 import logging
 from typing import Any
 
+import esx_build
 from aws_client import AWSClient
 
 logger = logging.getLogger(__name__)
@@ -134,9 +135,8 @@ class EVSManager:
         """Resolve the latest ESXi version from the EVS get-versions API.
 
         Filters by instance_type, then picks the latest build whose
-        major.minor.patch matches target_version. VCF X.Y.Z needs an ESXi
-        X.Y.Z build: the VCF Installer rejects a newer ESXi patch (for
-        example ESXi 9.1.1 with VCF 9.1.0) at spec validation.
+        major.minor.patch matches target_version, with the rule in
+        esx_build.select_build that the deploy preflight also applies.
         """
         response = self._evs.get_versions()
 
@@ -152,47 +152,19 @@ class EVSManager:
                 f"via get-versions API."
             )
 
-        # target_version may be normalized to 4 parts ("9.1.0.0"); match
-        # on the first 3.
-        parts = target_version.split(".")
-        if len(parts) >= 3:
-            prefix = f"ESXi-{parts[0]}.{parts[1]}.{parts[2]}."
-        elif len(parts) == 2:
-            prefix = f"ESXi-{parts[0]}.{parts[1]}."
-        else:
-            prefix = f"ESXi-{target_version}"
-
-        matching = [v for v in esx_versions if v.startswith(prefix)]
-        if not matching:
+        try:
+            latest = esx_build.select_build(esx_versions, target_version)
+        except esx_build.EsxBuildError:
             raise RuntimeError(
-                f"No ESXi version matching '{prefix}*' for {instance_type}. "
-                f"Available: {esx_versions}. "
+                f"No ESXi version matching '{esx_build.release_prefix(target_version)}*' "
+                f"for {instance_type}. Available: {esx_versions}. "
                 f"Set 'evs.esx_version' in the blueprint (or 'esxVersion' in "
                 f"config.json) to choose a build."
-            )
-
-        def _version_sort_key(v: str) -> tuple[int, ...]:
-            """Sort by the FULL numeric version tuple, not just the trailing
-            build number — comparing only the last segment would rank
-            'ESXi-9.0.1.100' above 'ESXi-9.0.2.50' even though 9.0.2 is newer.
-            Non-numeric segments fall back to 0 so an unexpected version string
-            sorts last instead of crashing resolution with a ValueError.
-            """
-            digits = v.removeprefix("ESXi-").split(".")
-            key = []
-            for d in digits:
-                try:
-                    key.append(int(d))
-                except ValueError:
-                    key.append(0)
-            return tuple(key)
-
-        matching.sort(key=_version_sort_key, reverse=True)
-        latest = matching[0]
+            ) from None
         logger.info(
             "Resolved ESXi version from get-versions API: %s "
-            "(target=%s, instance_type=%s, %d candidate(s))",
-            latest, target_version, instance_type, len(matching),
+            "(target=%s, instance_type=%s)",
+            latest, target_version, instance_type,
         )
         return latest
 

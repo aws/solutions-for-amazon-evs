@@ -14,7 +14,9 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "spec-generator"))
 sys.path.insert(0, str(REPO_ROOT / "orchestrator"))
+sys.path.insert(0, str(REPO_ROOT / "orchestrator" / "evs_environment"))
 from constants import EVC_MODE_BY_INSTANCE_TYPE  # noqa: E402
+import esx_build  # noqa: E402  (no imports; the rule the runner applies)
 import principal_storage  # noqa: E402  (standard library only)
 
 REQUIRED_SECTIONS = {"dns", "evs", "sizing", "hostnames", "jumpbox", "hcx", "phase3"}
@@ -44,6 +46,19 @@ def validate_blueprint(path: Path) -> list[str]:
             problems.append(f"unknown instance_type: {evs['instance_type']}")
         if not str(evs["vcf_version"]).startswith(SUPPORTED_VCF_PREFIXES):
             problems.append(f"unsupported vcf_version: {evs['vcf_version']}")
+
+    # evs.esx_version: the same checks the runner's blueprint validation
+    # applies, so a wrong-release pin fails here, before anything is launched.
+    pinned = str(evs.get("esx_version") or "").strip()
+    target = str(evs.get("vcf_installer_product_version") or evs.get("vcf_version") or "").strip()
+    if pinned and not pinned.startswith("ESXi-"):
+        problems.append(f"evs.esx_version must be a full ESXi build string starting "
+                        f"with 'ESXi-', got: '{pinned}'")
+    elif pinned and target:
+        try:
+            esx_build.check_release(pinned, target)
+        except esx_build.EsxBuildError as exc:
+            problems.append(f"evs.esx_version: {exc}")
 
     esxi = data["hostnames"].get("esxi")
     if not (isinstance(esxi, list) and esxi):

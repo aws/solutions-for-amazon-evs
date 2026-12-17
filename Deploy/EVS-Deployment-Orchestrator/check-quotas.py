@@ -322,12 +322,19 @@ def main():
     ap.add_argument("--existing-vpc-id", help="VPC ID to scope the subnets/route-tables-per-VPC "
                     "checks against when using --byo-vpc. Required together with --byo-vpc to "
                     "run those two checks at all.")
+    ap.add_argument("--existing-egress", action="store_true",
+                    help="With --byo-vpc: your service-access route table already has a "
+                         "0.0.0.0/0 route to your own egress (the ExistingEgress stack "
+                         "parameter), so the deployment creates no NAT gateway and no NAT "
+                         "Elastic IP.")
     ap.add_argument("--availability-zone", help="Availability Zone this deployment will "
                     "launch into (e.g. us-east-2a) — same value as the CFN AvailabilityZone "
                     "stack parameter. Required to scope the NAT-gateways-per-AZ check "
                     "correctly; if omitted, that check is skipped with a warning rather than "
                     "silently under- or over-counting.")
     args = ap.parse_args()
+    if args.existing_egress and not args.byo_vpc:
+        ap.error("--existing-egress applies only with --byo-vpc")
 
     if args.availability_zone:
         az = args.availability_zone
@@ -402,7 +409,7 @@ def main():
     # account already showing more EIPs than this quota's limit, because the
     # HCX/IPAM-pool addresses don't count against it). Only the NAT gateway
     # allocates a standard-pool EIP.
-    need_eips = 1
+    need_eips = 0 if args.existing_egress else 1
     # Security groups: bootstrap runner SG + landing-zone EVS-service-access
     # SG, plus one more if the jumpbox is enabled.
     need_sgs = 2 + (1 if jumpbox else 0)
@@ -412,9 +419,9 @@ def main():
     # Route tables per VPC: 2 from the bootstrap template (public +
     # service-access), unless BYO-VPC supplies its own.
     need_route_tables = 0 if args.byo_vpc else 2
-    # NAT gateways per Availability Zone: this deployment always adds
-    # exactly 1 (the landing zone's NAT gateway).
-    need_nat_gateways = 1
+    # NAT gateways per Availability Zone: the landing zone's NAT gateway, unless
+    # the BYO-VPC already has egress (ExistingEgress=true).
+    need_nat_gateways = 0 if args.existing_egress else 1
     # Resolver endpoints per region: always exactly 1 (inbound endpoint for
     # VLAN DNS), regardless of BYO-VPC.
     need_resolver_endpoints = 1
@@ -523,7 +530,10 @@ def main():
                                 "no --existing-vpc-id was given to check the existing VPC's "
                                 "current headroom"))
 
-    if args.availability_zone:
+    if args.existing_egress:
+        skipped_checks.append((NATGW_QUOTA[2],
+                                "--existing-egress: this deployment creates no NAT gateway"))
+    elif args.availability_zone:
         def _check_natgw():
             quota = get_quota(sq, *NATGW_QUOTA[:2])
             used = count_nat_gateways(ec2, args.availability_zone)

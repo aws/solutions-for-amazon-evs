@@ -1,6 +1,6 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Description: >-
-  Amazon EVS Deployment Orchestrator v1.1.0. Creates a runner instance that preflights
+  Amazon EVS Deployment Orchestrator v1.2.0. Creates a runner instance that preflights
   your account, downloads your blueprint, and deploys a complete VCF environment
   on EVS unattended — expect about 4-7 hours end to end. Requires a blueprint,
   VCF Installer OVA, and ovftool — all referenced by S3 URI (see the blueprints/
@@ -23,7 +23,7 @@ Metadata:
       - Label: {default: "Optional - runner sizing"}
         Parameters: [RunnerInstanceType]
       - Label: {default: "Optional - bring your own VPC"}
-        Parameters: [ExistingVpcId, ExistingRunnerSubnetId, ExistingServiceAccessSubnetId, ExistingServiceAccessRouteTableId, ExistingPublicSubnetId]
+        Parameters: [ExistingVpcId, ExistingRunnerSubnetId, ExistingServiceAccessSubnetId, ExistingServiceAccessRouteTableId, ExistingPublicSubnetId, ExistingEgress]
     ParameterLabels:
       BlueprintKey: {default: "Blueprint S3 URI"}
       OvaKey: {default: "VCF Installer OVA S3 URI"}
@@ -39,6 +39,7 @@ Metadata:
       ExistingServiceAccessSubnetId: {default: "Existing service-access subnet ID"}
       ExistingServiceAccessRouteTableId: {default: "Existing service-access route table ID"}
       ExistingPublicSubnetId: {default: "Existing public subnet ID"}
+      ExistingEgress: {default: "Service-access route table already has egress"}
 
 Rules:
   ByoVpcRequiresSubnets:
@@ -48,15 +49,24 @@ Rules:
           - !Not [!Equals [!Ref ExistingRunnerSubnetId, ""]]
           - !Not [!Equals [!Ref ExistingServiceAccessSubnetId, ""]]
           - !Not [!Equals [!Ref ExistingServiceAccessRouteTableId, ""]]
-          - !Not [!Equals [!Ref ExistingPublicSubnetId, ""]]
+          - !Or
+            - !Not [!Equals [!Ref ExistingPublicSubnetId, ""]]
+            - !Equals [!Ref ExistingEgress, "true"]
         AssertDescription: >-
-          BYO-VPC mode (ExistingVpcId set) requires all four of
-          ExistingRunnerSubnetId, ExistingServiceAccessSubnetId,
-          ExistingServiceAccessRouteTableId, and ExistingPublicSubnetId. The
-          orchestrator's aws_config stage needs the route table (NAT default
-          route + Route Server propagation target) and public subnet (NAT
-          gateway placement) just as much as it needs the two subnets - all
-          four are required together, not optional extras.
+          BYO-VPC mode (ExistingVpcId set) requires ExistingRunnerSubnetId,
+          ExistingServiceAccessSubnetId, ExistingServiceAccessRouteTableId,
+          and ExistingPublicSubnetId. The orchestrator's aws_config stage needs
+          the route table (NAT default route + Route Server propagation target)
+          and public subnet (NAT gateway placement). ExistingPublicSubnetId is
+          optional only when ExistingEgress is true, because then no NAT
+          gateway is created.
+  ExistingEgressRequiresByoVpc:
+    RuleCondition: !Equals [!Ref ExistingEgress, "true"]
+    Assertions:
+      - Assert: !Not [!Equals [!Ref ExistingVpcId, ""]]
+        AssertDescription: >-
+          ExistingEgress=true applies only to BYO-VPC (ExistingVpcId set). A VPC
+          this stack creates always gets the orchestrator's NAT gateway.
 Parameters:
   BlueprintKey:
     Type: String
@@ -180,8 +190,21 @@ Parameters:
     Type: String
     Default: ""
     Description: >-
-      Required (BYO-VPC only, i.e. when ExistingVpcId is set). Existing
-      public subnet for the NAT gateway the aws_config stage creates.
+      Required (BYO-VPC only, i.e. when ExistingVpcId is set), unless
+      ExistingEgress is true. Existing public subnet for the NAT gateway the
+      aws_config stage creates. With ExistingEgress=true, still needed for
+      HCX over the internet or the Windows jumpbox, which use a public IP.
+  ExistingEgress:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: >-
+      Optional (BYO-VPC only). Set to true if the service-access route table
+      already has a 0.0.0.0/0 route to your own egress (for example a Transit
+      Gateway to a central egress VPC). The orchestrator then creates no NAT
+      gateway, and no internet gateway is required; a public subnet is needed
+      only for HCX over the internet or the Windows jumpbox. It checks the route
+      exists before it creates the landing zone.
 
 Conditions:
   CreateNetwork: !Equals [!Ref ExistingVpcId, ""]
@@ -803,7 +826,7 @@ Resources:
             # tip of main. Each release updates it. To run other code, set
             # PINNED_COMMIT to another tag, a full commit SHA, or "main" (at your
             # own risk) -- the checkout below accepts any of the three.
-            PINNED_COMMIT="v1.1.0"
+            PINNED_COMMIT="v1.2.0"
             retry git clone "https://github.com/aws/solutions-for-amazon-evs.git" src || fail "git clone https://github.com/aws/solutions-for-amazon-evs"
             (cd src && git checkout --quiet "$PINNED_COMMIT") || fail "checkout $PINNED_COMMIT (no such branch, tag, or commit in the upstream repo)"
             cd src/Deploy/EVS-Deployment-Orchestrator/orchestrator || fail "the orchestrator directory is missing at PINNED_COMMIT=$PINNED_COMMIT -- the clone succeeded but that ref does not contain Deploy/EVS-Deployment-Orchestrator/orchestrator. Check the PINNED_COMMIT value in this template."
@@ -924,7 +947,7 @@ Resources:
             #    "Deployment started" message moments later. The notify FAILED path
             #    above still covers a bootstrap that never reaches this point.
             STOP_AFTER_ARG=""
-            NOTIFICATION_TOPIC_ARN="${TopicArn}" setsid nohup python3.11 deploy_orchestrator.py --config blueprint.yaml --vpc-create ${VpcCreateFlag} $STOP_AFTER_ARG > /opt/evs/orchestrator.log 2>&1 < /dev/null &
+            NOTIFICATION_TOPIC_ARN="${TopicArn}" setsid nohup python3.11 deploy_orchestrator.py --config blueprint.yaml --vpc-create ${VpcCreateFlag} --existing-egress ${ExistingEgress} $STOP_AFTER_ARG > /opt/evs/orchestrator.log 2>&1 < /dev/null &
 
             # 10. Completion watcher -> instance tag + SNS, keying only on the success
             #    sentinel or the process being gone. Deliberately NOT on "FAIL ["/
@@ -996,7 +1019,7 @@ Outputs:
       or SSH — see README for SSH setup) and run this command to resume from
       the failed stage.
     Value: !Sub
-      - "cd /opt/evs/src/Deploy/EVS-Deployment-Orchestrator/orchestrator && sudo setsid env NOTIFICATION_TOPIC_ARN='${TopicArnOut}' nohup python3.11 deploy_orchestrator.py --config blueprint.yaml --vpc-create ${VpcCreateFlagOut} --resume >> /opt/evs/orchestrator.log 2>&1 < /dev/null &"
+      - "cd /opt/evs/src/Deploy/EVS-Deployment-Orchestrator/orchestrator && sudo setsid env NOTIFICATION_TOPIC_ARN='${TopicArnOut}' nohup python3.11 deploy_orchestrator.py --config blueprint.yaml --vpc-create ${VpcCreateFlagOut} --existing-egress ${ExistingEgress} --resume >> /opt/evs/orchestrator.log 2>&1 < /dev/null &"
       - TopicArnOut: !If [CreateNotifications, !Ref SnsTopicArn, ""]
         VpcCreateFlagOut: !If [CreateNetwork, "true", "false"]
   DestroyCommand:
@@ -1007,7 +1030,7 @@ Outputs:
       storage stack the orchestrator created; add --delete-storage to delete
       it and every VM on it.
     Value: !Sub
-      - "cd /opt/evs/src/Deploy/EVS-Deployment-Orchestrator/orchestrator && sudo NOTIFICATION_TOPIC_ARN='${TopicArnOut}' python3.11 deploy_orchestrator.py --config blueprint.yaml --vpc-create ${VpcCreateFlagOut} --destroy"
+      - "cd /opt/evs/src/Deploy/EVS-Deployment-Orchestrator/orchestrator && sudo NOTIFICATION_TOPIC_ARN='${TopicArnOut}' python3.11 deploy_orchestrator.py --config blueprint.yaml --vpc-create ${VpcCreateFlagOut} --existing-egress ${ExistingEgress} --destroy"
       - TopicArnOut: !If [CreateNotifications, !Ref SnsTopicArn, ""]
         VpcCreateFlagOut: !If [CreateNetwork, "true", "false"]
   SnsTopicArn:
